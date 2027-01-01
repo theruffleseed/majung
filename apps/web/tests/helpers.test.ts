@@ -24,7 +24,7 @@ import {
   saveSession,
   saveSettings,
 } from "../src/lib/storage.ts";
-import { idleSwayDrive } from "../src/lib/swayDrive.ts";
+import { clipSwayDrive, idleSwayDrive } from "../src/lib/swayDrive.ts";
 
 const memory = new Map<string, string>();
 const fakeStorage = {
@@ -236,6 +236,21 @@ test("storage: without window nothing throws", () => {
   assert.equal(loadSession("ABC234"), null);
   assert.equal(loadProfile().avatar.body, "average");
   assert.equal(loadSettings().sound, true);
+});
+
+test("clip sway drives are finite nine-value loops for every clip", () => {
+  for (const clip of ["idle", "thinking", "react", "win", "lose", "draw", "discard"] as const) {
+    const drive = clipSwayDrive(clip, 1.7);
+    assert.ok(drive.length >= 20, `${clip} has enough frames`);
+    for (const frame of drive) {
+      assert.equal(frame.length, 9);
+      assert.ok(frame.every((value) => Number.isFinite(value)), `${clip} frame finite`);
+    }
+    assert.notDeepEqual(clipSwayDrive(clip, 1.7), clipSwayDrive(clip, 3.4));
+  }
+  const win = clipSwayDrive("win", 0);
+  const idle = clipSwayDrive("idle", 0);
+  assert.notDeepEqual(win, idle);
 });
 
 test("idle sway drive produces a looping nine-value frame list", () => {

@@ -53,8 +53,8 @@ export const DEFAULT_SETTINGS: LocalSettings = {
   adultConfirmed: false,
   adultPhysics: false,
   physicsCondition: "none",
-  physicsSoftness: 1.0,
-  physicsDamping: 1.0,
+  physicsSoftness: 1.35,
+  physicsDamping: 0.75,
 };
 
 function canStore(): boolean {
@@ -162,8 +162,8 @@ export function loadSettings(): LocalSettings {
     // Physics can never be on unless the adult confirmation is also stored.
     adultPhysics: adultConfirmed && raw.adultPhysics === true,
     physicsCondition: condition,
-    physicsSoftness: clamp(raw.physicsSoftness, 1.0, 2.0, 1.0),
-    physicsDamping: clamp(raw.physicsDamping, 0.25, 1.0, 1.0),
+    physicsSoftness: clamp(raw.physicsSoftness, 1.0, 2.0, DEFAULT_SETTINGS.physicsSoftness),
+    physicsDamping: clamp(raw.physicsDamping, 0.25, 1.0, DEFAULT_SETTINGS.physicsDamping),
   };
 }
 

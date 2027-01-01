@@ -14,8 +14,9 @@ import {
   type ColorOption,
 } from "@maju-ng/avatar-system";
 import type { AvatarConfig } from "@maju-ng/shared-types";
+import type { AvatarClipId } from "@maju-ng/avatar-system";
 import { useGameStore } from "@/lib/store";
-import { AvatarPreview } from "./AvatarPreview";
+import { LiveAvatarPreview } from "./LiveAvatarPreview";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -83,7 +84,7 @@ function Choices({
  * Avatar preview plus every appearance control. Shared by the full avatar page
  * and the in-lobby avatar sheet so both edit the same store state.
  */
-export function AvatarOptions({ compact = false }: { compact?: boolean }) {
+export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: boolean; clip?: AvatarClipId }) {
   const avatar = useGameStore((state) => state.profile.avatar);
   const setAvatarField = useGameStore((state) => state.setAvatarField);
 
@@ -93,8 +94,8 @@ export function AvatarOptions({ compact = false }: { compact?: boolean }) {
 
   return (
     <>
-      <div className={`flex justify-center rounded-2xl border border-line bg-[#e8e1d1] ${compact ? "py-4" : "mt-6 py-6"}`}>
-        <AvatarPreview avatar={avatar} height={compact ? 168 : 232} />
+      <div className={compact ? "" : "mt-6"}>
+        <LiveAvatarPreview avatar={avatar} clip={clip} height={compact ? 232 : 340} />
       </div>
 
       <div className={`grid gap-x-10 ${compact ? "mt-5 gap-y-5" : "mt-8 gap-y-6 sm:grid-cols-2"}`}>

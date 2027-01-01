@@ -34,13 +34,19 @@ NatuPy volume used by the optional adult physics layer), colour option tables, `
 
 ## Rendering in the web client
 
-- `Avatar3D` builds a low-poly figure from rounded primitives: head, hair mesh per style, torso,
-  arms (shoulder pivots), legs, feet, hands, plus accessory meshes. Materials are flat shaded
-  with the palette colours; no textures are loaded.
-- Animation is procedural and driven by `AVATAR_CLIPS`: idle breathing bob, a thinking lean,
-  draw/discard arm reaches towards the table, a win raise, a lose slump and a short reaction
-  bounce. A reaction from another seat triggers the react clip and a speech bubble near that
-  avatar.
+- `Avatar3D` builds a smooth, higher-detail procedural figure: a lathe-sculpted torso, rounded
+  hips, sculpted arms with sleeves, elbows, hands and fingers, legs and shoes, a shaped head with
+  jaw, ears, nose, eyes, brows and lips, layered hair per style, hats, hijab drape, glasses,
+  headband and earrings. Segment counts scale with the quality setting (low / medium / high) so
+  phones stay responsive while desktop gets a noticeably smoother surface. Materials use the
+  palette colours with varied roughness and no external textures.
+- Animation is procedural and driven by `AVATAR_CLIPS`: idle breathing bob and sway, a thinking
+  lean, draw/discard arm reaches, a win jump with raised arms, a lose slump and a reaction bounce.
+  A reaction from another seat triggers the react clip and a speech bubble near that avatar.
+- The avatar editor (`/avatar`) and the in-lobby avatar sheet show a live 3D studio preview that
+  updates immediately as options change and plays Idle / React / Win clips. The preview also runs
+  the local 18+ soft-body simulation when it is enabled in Settings, so the effect can be checked
+  before entering a game; without WebGL it falls back to the SVG avatar card.
 - Seats face the centre table: the local player sits at the bottom, the next seat is on the right
   and the previous seat is on the left, matching the 2D HUD positions. Turn order runs
   right (next) then left (previous) then back to the viewer.
@@ -66,20 +72,21 @@ agnostic.
   the server. When disabled, the coefficient tables are not fetched.
 - Every constructor call requires `{ adult: true }`; `SwayModel` throws `NotAdultError` otherwise.
   The toggle is hidden on profiles that are not confirmed adults.
-- The physics model only affects the local rendering of the player's own avatar's torso/clothing
-  mesh via a small displacement applied to vertices; it does not change hit boxes, gameplay,
-  networking, avatar config, or what other players see.
+- The physics model only affects local rendering of the player's own avatar's clothed chest forms
+  in the table and studio preview; it does not change hit boxes, gameplay, networking, avatar
+  config, or what other players see. Displacements are visually amplified for the small on-screen
+  character and clamped to the model's documented limits; softness and damping are exposed only
+  as the model's documented ranges.
 - The port is checked against NatuPy's Python golden fixtures (`tests/fixtures/golden.json`,
   36 volume/condition tables × 8 sampled frames) within `1e-6` mm, plus tests for reset, side
   mirroring, tuning limits, bounded response and drive-from-poses derivatives.
 - Coefficient JSON files live in `packages/avatar-physics/data` and are copied to
   `apps/web/public/physics` by `scripts/sync-physics-data.mjs` before web dev/build. They are
   fetched on demand from `/physics/<volume>_<condition>.json`.
-- In the client, the drive vector comes from the procedural idle motion: thorax position and
-  orientation are sampled into `driveFromPoses` (nine values per frame: specific force, angular
-  velocity, angular acceleration); the resulting displacements for the 19 readout points are
-  blended onto the torso mesh. Strength (softness/damping) is exposed only as the model's
-  documented ranges.
+- In the client, each animation clip has a looping drive profile derived from the same body bob,
+  sway, lean and arm motion through `driveFromPoses` (nine values per frame: specific force,
+  angular velocity, angular acceleration). The resulting N3 point displacement moves, tilts and
+  gently bulges the clothed chest forms. Clips switch the drive without rebuilding the model.
 
 ## Privacy and moderation
 

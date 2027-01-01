@@ -77,8 +77,8 @@ function TableTile({
 function CameraSetup() {
   const camera = useThree((state) => state.camera);
   useEffect(() => {
-    camera.position.set(0, 7.6, 9.4);
-    camera.lookAt(0, 0.35, 0.35);
+    camera.position.set(0, 6.9, 8.9);
+    camera.lookAt(0, 0.55, 0.2);
     camera.updateProjectionMatrix();
   }, [camera]);
   return null;
@@ -249,9 +249,11 @@ function Scene({
     <>
       <CameraSetup />
       <color attach="background" args={["#12201d"]} />
-      <ambientLight intensity={0.95} />
-      <directionalLight position={[3.5, 9, 5.5]} intensity={1.35} color="#fff4dd" />
-      <directionalLight position={[-5, 4, -4]} intensity={0.4} color="#9ad0c8" />
+      <ambientLight intensity={0.38} />
+      <hemisphereLight args={["#fff3dd", "#173f3a", 0.7]} />
+      <directionalLight position={[-3.8, 9, 6]} intensity={1.75} color="#fff2dd" />
+      <directionalLight position={[5, 4.5, 2]} intensity={0.6} color="#b9ddd5" />
+      <directionalLight position={[0, 4.5, -5.5]} intensity={0.55} color="#f3d6b8" />
 
       {/* Table */}
       <mesh position={[0, -0.06, 0]}>
@@ -318,6 +320,7 @@ function Scene({
                 physics={isViewer ? physics : undefined}
                 reducedMotion={reducedMotion}
                 seed={seat * 1.7}
+                detail={settings.quality}
               />
             </group>
             {(game.phase === "AWAITING_DISCARD" && game.turnSeat === seat && !isViewer) ||
@@ -342,14 +345,19 @@ function reactionBySeatHas(map: Map<Seat, number>, seat: Seat): boolean {
 export default function Table3D({ game, lobby, viewer, reactions }: Table3DProps) {
   const settings = useGameStore((state) => state.settings);
   const dpr: number | [number, number] =
-    settings.quality === "low" ? 1 : settings.quality === "medium" ? [1, 1.5] : [1, 2];
+    settings.quality === "low" ? 1 : settings.quality === "medium" ? [1, 1.75] : [1, 2];
 
   return (
     <div className="h-full w-full" aria-label="3D mahjong table">
       <Canvas
         dpr={dpr}
-        gl={{ antialias: settings.quality !== "low", powerPreference: "high-performance" }}
-        camera={{ position: [0, 7.6, 9.4], fov: 42, near: 0.1, far: 60 }}
+        gl={{
+          antialias: settings.quality !== "low",
+          powerPreference: "high-performance",
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.05,
+        }}
+        camera={{ position: [0, 6.9, 8.9], fov: 40, near: 0.1, far: 60 }}
         style={{ touchAction: "none" }}
       >
         <Scene game={game} lobby={lobby} viewer={viewer} reactions={reactions} />
