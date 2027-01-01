@@ -78,7 +78,7 @@ export function AvatarEditor({ nextPath }: { nextPath: string }) {
             ))}
           </div>
           <div className="flex items-center gap-2 text-xs text-muted">
-            <span>{physicsOn ? "Live preview with soft-body motion" : "Live preview"}</span>
+            <span>{physicsOn ? "Live preview with local outfit and soft-body motion" : "Live preview"}</span>
             <button
               type="button"
               className="btn btn-ghost btn-sm !min-h-8 !px-2"
@@ -90,7 +90,8 @@ export function AvatarEditor({ nextPath }: { nextPath: string }) {
         </div>
         {!physicsOn ? (
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            Avatar physics (18+) is off. Turn it on in Settings to preview live soft-body motion here.
+            Avatar physics (18+) is off. Turn it on in Settings to preview light clothing, bra, sports bra and
+            bikini outfits with soft-body motion here.
           </p>
         ) : null}
 

@@ -104,9 +104,23 @@ figure.
   the server. When disabled, the coefficient tables are not fetched.
 - Every constructor call requires `{ adult: true }`; `SwayModel` throws `NotAdultError` otherwise.
   The toggle is hidden on profiles that are not confirmed adults.
-- The physics model only affects local rendering of the player's own avatar's clothed chest forms
-  in the table and studio preview; it does not change hit boxes, gameplay, networking, avatar
-  config, or what other players see. Displacements are visually amplified for the small on-screen
+- The physics model only affects local rendering of the player's own avatar's chest forms in the
+  table and studio preview; it does not change hit boxes, gameplay, networking, avatar config, or
+  what other players see.
+- While the adult physics layer is enabled, the local avatar also wears the outfit matching the
+  selected clothing style: **Light clothing** paints a fitted tank top and shorts, **Bra** paints a
+  bra and briefs, **Sports bra** paints a sports bra with trim and athletic shorts, and **Bikini**
+  paints triangle cups with halter straps and a high-cut bikini bottom. The style can be changed in
+  Settings or with the "Clothing preview" chips on the avatar page and lobby avatar sheet.
+- These outfits are **local-only** like the physics layer: they are driven by the local device's
+  `physicsCondition` setting, are never added to `AvatarConfig`, are never sent to the server, and
+  are never shown on other players' avatars. Confirming 18+ and enabling the physics layer are
+  required before any outfit preview appears; turning physics off restores the original outfit.
+- Realistic Rocketbox bodies use a generated UV texture painted over the body mesh's skin and
+  clothing regions (using the bind-pose surface and each preset's skin tone) so the tank top, bra,
+  sports bra, briefs and bikini follow the skinned mesh and the soft-body deformation with no extra
+  geometry. The procedural avatar uses the same palette and geometry colour changes. Outfit
+  textures are generated on-device, cached per loaded avatar, and disposed when the avatar unloads. Displacements are visually amplified for the small on-screen
   character and clamped to the model's documented limits; softness and damping are exposed only
   as the model's documented ranges.
 - For procedural avatars the N3 offset moves and tilts the separate clothed chest forms. For

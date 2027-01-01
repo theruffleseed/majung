@@ -16,6 +16,14 @@ import { VOLUMES_ML, type SwayModel } from "@maju-ng/avatar-physics";
 import { avatarModel } from "@maju-ng/avatar-system";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import { clipSwayDrive, DRIVE_FPS, pointOffset, type SwayPointPositions } from "@/lib/swayDrive";
+import { outfitStyleForCondition } from "@/lib/outfits";
+import {
+  applyOutfit,
+  disposeOutfitSurface,
+  prepareOutfitSurface,
+  restoreOutfit,
+  type OutfitSurface,
+} from "@/lib/rocketboxOutfit";
 import type { Avatar3DProps } from "./ProceduralAvatar3D";
 
 const ASSET_BASE = "/avatars/rocketbox";
@@ -95,6 +103,12 @@ function restoreDeform(deform: ChestDeform): void {
   deform.originalAttribute.needsUpdate = true;
 }
 
+function resetDeform(deform: ChestDeform): void {
+  const working = deform.attribute.array as Float32Array;
+  working.set(deform.base);
+  deform.attribute.needsUpdate = true;
+}
+
 /**
  * Finds the clothed body mesh and builds a smooth chest-region deformation that
  * follows the same NatuPy soft-body model as the procedural avatar. The weights
@@ -113,9 +127,6 @@ function prepareChestDeform(avatar: RocketboxAvatar): ChestDeform | null {
   const attr = geometry.getAttribute("position") as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
   if (!attr || attr.count < 50) return null;
 
-  // Measure and weight against the bind pose even if the avatar is already
-  // animated when the player switches physics on mid-session.
-  avatar.skeleton?.pose();
   avatar.scene.updateMatrixWorld(true);
   mesh.skeleton?.update();
   const count = attr.count;
@@ -258,6 +269,7 @@ export function RocketboxAvatar3D({
   const clipRef = useRef<AvatarClipId>(clip);
   const reducedRef = useRef(reducedMotion);
   const deformRef = useRef<ChestDeform | null>(null);
+  const outfitRef = useRef<OutfitSurface | null>(null);
   const rigRef = useRef<SwayRig | null>(null);
 
   const modelOption = avatarModel(modelId);
@@ -266,6 +278,7 @@ export function RocketboxAvatar3D({
   const softness = physics?.softness ?? 1.35;
   const damping = physics?.damping ?? 0.75;
   const physicsOn = Boolean(physics?.enabled) && !reducedMotion;
+  const outfitStyle = physicsOn ? outfitStyleForCondition(condition) : null;
   const lod = detail === "low" ? "low" : "mid";
   const loadKey = `${modelId}:${lod}`;
 
@@ -358,16 +371,37 @@ export function RocketboxAvatar3D({
     applyClip(clip);
   }, [clip, loaded, reducedMotion]);
 
-  // Physics body deformation is prepared only when the 18+ layer is enabled.
+  // Capture the bind-pose surface while it is still at rest. Both the
+  // soft-body weights and the painted outfit texture depend on these rest
+  // coordinates, even if the player enables physics later mid-animation.
   useEffect(() => {
-    if (!loaded || !physicsOn) return;
+    if (!loaded) return;
     const deform = prepareChestDeform(loaded);
+    const outfit = prepareOutfitSurface(loaded, modelOption.skinTone ?? "#c7916f");
     deformRef.current = deform;
+    outfitRef.current = outfit;
     return () => {
       if (deform) restoreDeform(deform);
       if (deformRef.current === deform) deformRef.current = null;
+      if (outfit) disposeOutfitSurface(outfit);
+      if (outfitRef.current === outfit) outfitRef.current = null;
     };
-  }, [loaded, physicsOn]);
+  }, [loaded, modelOption.skinTone]);
+
+  // Apply the local clothing preset selected by the physics condition.
+  useEffect(() => {
+    const surface = outfitRef.current;
+    if (!surface) return;
+    if (outfitStyle) applyOutfit(surface, outfitStyle);
+    else restoreOutfit(surface);
+  }, [loaded, outfitStyle]);
+
+  // When physics is turned off, restore the chest vertices to the bind shape
+  // so the avatar keeps its normal silhouette while the original material is
+  // already restored by restoreOutfit above.
+  useEffect(() => {
+    if (!physicsOn && deformRef.current) resetDeform(deformRef.current);
+  }, [physicsOn]);
 
   useEffect(() => {
     rigRef.current = null;

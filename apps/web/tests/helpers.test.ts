@@ -25,6 +25,14 @@ import {
   saveSettings,
 } from "../src/lib/storage.ts";
 import { clipSwayDrive, idleSwayDrive } from "../src/lib/swayDrive.ts";
+import {
+  conditionForOutfit,
+  OUTFIT_PALETTES,
+  OUTFIT_STYLES,
+  outfitColorAt,
+  outfitStyleForCondition,
+  type OutfitMetrics,
+} from "../src/lib/outfits.ts";
 
 const memory = new Map<string, string>();
 const fakeStorage = {
@@ -263,4 +271,48 @@ test("idle sway drive produces a looping nine-value frame list", () => {
   // Breathing/sway must actually move the thorax relative to standing still.
   const magnitude = Math.hypot(...drive[6]);
   assert.ok(magnitude > 0.0001);
+});
+
+test("clothing previews map to physics conditions and paint distinct outfits", () => {
+  assert.equal(outfitStyleForCondition("none"), "light");
+  assert.equal(outfitStyleForCondition("bra"), "bra");
+  assert.equal(outfitStyleForCondition("sports"), "sports");
+  assert.equal(outfitStyleForCondition("bikini"), "bikini");
+  assert.equal(conditionForOutfit("light"), "none");
+  assert.equal(conditionForOutfit("bikini"), "bikini");
+  for (const style of OUTFIT_STYLES) {
+    assert.equal(outfitStyleForCondition(style.condition), style.id);
+  }
+
+  const metrics: OutfitMetrics = {
+    armSpan: 0.172,
+    hipY: 0.923,
+    waistY: 1.168,
+    chestY: 1.248,
+    shoulderY: 1.38,
+    neckY: 1.454,
+    kneeY: 0.499,
+    ankleY: 0.1,
+    chestX: 0.074,
+    hipHalf: 0.174,
+    waistHalf: 0.128,
+    chestHalf: 0.188,
+  };
+  const skin = [199, 145, 111] as const;
+  const at = (x: number, y: number, z: number, style: "light" | "bra" | "sports" | "bikini") =>
+    outfitColorAt(x, y, z, metrics, style, skin);
+
+  // Chest front shows the selected garment; arms stay bare skin.
+  for (const style of ["light", "bra", "sports", "bikini"] as const) {
+    assert.deepEqual(at(0.074, 1.248, 0.1, style), OUTFIT_PALETTES[style].top, style);
+    assert.deepEqual(at(0.32, 1.38, 0, style), skin, style);
+  }
+  // Light clothing covers the belly with a tank top, while bra/bikini leave midriff bare.
+  assert.deepEqual(at(0, 1.12, 0.1, "light"), OUTFIT_PALETTES.light.top);
+  assert.deepEqual(at(0, 1.12, 0.1, "bra"), skin);
+  assert.deepEqual(at(0, 1.12, 0.1, "bikini"), skin);
+  // Hips are covered in every style and shoes stay dark.
+  assert.deepEqual(at(0, 0.9, 0.08, "light"), OUTFIT_PALETTES.light.bottom);
+  assert.deepEqual(at(0, 0.9, 0.08, "bra"), OUTFIT_PALETTES.bra.bottom);
+  assert.deepEqual(at(0.1, 0.09, 0.08, "sports"), OUTFIT_PALETTES.sports.shoe);
 });

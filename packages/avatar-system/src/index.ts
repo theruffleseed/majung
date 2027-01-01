@@ -118,6 +118,8 @@ export interface AvatarModelOption {
   thumbnail?: string;
   /** NatuPy one-breast volume used by the optional 18+ soft-body layer. */
   swayVolumeMl?: number;
+  /** Skin tone for the local outfit preview painted onto the realistic body mesh. */
+  skinTone?: string;
 }
 
 export const PROCEDURAL_MODEL_ID = "procedural";
@@ -129,6 +131,7 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     realistic: true,
     thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_08.webp",
     swayVolumeMl: 400,
+    skinTone: "#c7916f",
   },
   {
     id: "Female_Adult_01",
@@ -136,6 +139,7 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     realistic: true,
     thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_01.webp",
     swayVolumeMl: 534.21,
+    skinTone: "#cf9778",
   },
   {
     id: "Female_Adult_03",
@@ -143,6 +147,7 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     realistic: true,
     thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_03.webp",
     swayVolumeMl: 534.21,
+    skinTone: "#c4836c",
   },
   {
     id: "Female_Adult_06",
@@ -150,6 +155,7 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     realistic: true,
     thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_06.webp",
     swayVolumeMl: 400,
+    skinTone: "#c4896d",
   },
   {
     id: "Female_Adult_15",
@@ -157,6 +163,7 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     realistic: true,
     thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_15.webp",
     swayVolumeMl: 400,
+    skinTone: "#ca8a6d",
   },
   {
     id: "Female_Adult_17",
@@ -164,6 +171,7 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     realistic: true,
     thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_17.webp",
     swayVolumeMl: 400,
+    skinTone: "#dc9471",
   },
   {
     id: "Male_Adult_04",
@@ -171,6 +179,7 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     realistic: true,
     thumbnail: "/avatars/rocketbox/thumbs/Male_Adult_04.webp",
     swayVolumeMl: 200,
+    skinTone: "#916041",
   },
   {
     id: "Male_Adult_08",
@@ -178,6 +187,7 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     realistic: true,
     thumbnail: "/avatars/rocketbox/thumbs/Male_Adult_08.webp",
     swayVolumeMl: 200,
+    skinTone: "#c98e6e",
   },
   {
     id: PROCEDURAL_MODEL_ID,

@@ -94,7 +94,7 @@ export function SettingsSheet() {
       <section className="mt-8 border-t border-line pt-5">
         <h3 className="text-base font-semibold">Avatar physics</h3>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Optional soft-body motion on your own avatar. It runs on this device only and is off by default.
+          Optional soft-body motion and outfit preview on your own avatar. It runs on this device only and is off by default.
         </p>
         {!settings.adultConfirmed ? (
           <div className="mt-3">
@@ -124,7 +124,7 @@ export function SettingsSheet() {
                     className="field !w-auto min-w-32"
                     value={settings.physicsCondition}
                     onChange={(event) => updateSetting("physicsCondition", event.target.value as typeof settings.physicsCondition)}
-                    aria-label="Clothing support"
+                    aria-label="Clothing style"
                   >
                     <option value="none">Light clothing</option>
                     <option value="bra">Bra</option>
@@ -132,6 +132,9 @@ export function SettingsSheet() {
                     <option value="bikini">Bikini</option>
                   </select>
                 </Row>
+                <p className="text-xs leading-relaxed text-muted">
+                  Each style changes the local avatar outfit and tunes how the soft-body model responds.
+                </p>
                 <label className="block">
                   <span className="flex items-center justify-between text-[15px]">
                     <span>Softness</span>

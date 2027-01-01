@@ -19,6 +19,7 @@ import {
 import type { AvatarConfig } from "@maju-ng/shared-types";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import { useGameStore } from "@/lib/store";
+import { OUTFIT_STYLES, outfitStyleForCondition } from "@/lib/outfits";
 import { AvatarPreview } from "./AvatarPreview";
 import { LiveAvatarPreview } from "./LiveAvatarPreview";
 
@@ -91,6 +92,10 @@ function Choices({
 export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: boolean; clip?: AvatarClipId }) {
   const avatar = useGameStore((state) => state.profile.avatar);
   const setAvatarField = useGameStore((state) => state.setAvatarField);
+  const settings = useGameStore((state) => state.settings);
+  const updateSetting = useGameStore((state) => state.updateSetting);
+  const physicsOn = settings.adultConfirmed && settings.adultPhysics && !settings.reducedMotion;
+  const activeOutfit = outfitStyleForCondition(settings.physicsCondition);
 
   function set<K extends keyof AvatarConfig>(key: K, value: AvatarConfig[K]) {
     setAvatarField(key, value);
@@ -101,6 +106,30 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
       <div className={compact ? "" : "mt-6"}>
         <LiveAvatarPreview avatar={avatar} clip={clip} height={compact ? 232 : 340} />
       </div>
+
+      {physicsOn ? (
+        <section className="mt-4" aria-labelledby="clothing-preview-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="clothing-preview-heading" className="text-sm font-medium text-ink">
+              Clothing preview
+            </h2>
+            <p className="text-xs text-muted">Local to this device</p>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Clothing style">
+            {OUTFIT_STYLES.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className="chip !min-h-8 !px-2.5"
+                aria-pressed={activeOutfit === option.id}
+                onClick={() => updateSetting("physicsCondition", option.condition)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="mt-6" aria-labelledby="character-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

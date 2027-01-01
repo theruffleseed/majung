@@ -21,7 +21,7 @@ pnpm --filter @maju-ng/rulesets test
 # NatuPy parity and safety (49 tests)
 pnpm --filter @maju-ng/avatar-physics test
 
-# avatar presets and realistic model defaults (5 tests)
+# avatar presets, realistic model defaults and skin tones (5 tests)
 pnpm --filter @maju-ng/avatar-system test
 
 # shared protocol helpers (4 tests)

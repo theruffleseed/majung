@@ -67,6 +67,7 @@ describe("avatar system", () => {
     for (const model of AVATAR_MODELS.filter((entry) => entry.realistic)) {
       assert.ok(model.thumbnail?.startsWith("/avatars/rocketbox/thumbs/"));
       assert.ok((model.swayVolumeMl ?? 0) > 0);
+      assert.match(model.skinTone ?? "", /^#[0-9a-f]{6}$/i);
     }
   });
 

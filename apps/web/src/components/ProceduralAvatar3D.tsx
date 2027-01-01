@@ -8,6 +8,7 @@ import { VOLUMES_ML, type SwayModel } from "@maju-ng/avatar-physics";
 import { avatarPalette, bodyPreset, type AvatarClipId } from "@maju-ng/avatar-system";
 import type { AvatarConfig } from "@maju-ng/shared-types";
 import { clipSwayDrive, DRIVE_FPS, pointOffset, type SwayPointPositions } from "@/lib/swayDrive";
+import { OUTFIT_PALETTES, outfitStyleForCondition, rgbToHex } from "@/lib/outfits";
 
 export interface AvatarPhysicsSettings {
   enabled: boolean;
@@ -148,6 +149,7 @@ export function ProceduralAvatar3D({
   const condition = physics?.condition ?? "none";
   const softness = physics?.softness ?? 1.35;
   const damping = physics?.damping ?? 0.75;
+  const outfitStyle = physicsOn ? outfitStyleForCondition(condition) : null;
 
   const drives = useMemo(() => {
     const out = {} as Record<AvatarClipId, number[][]>;
@@ -319,6 +321,24 @@ export function ProceduralAvatar3D({
   const hair = palette.hair;
   const accent = palette.accent;
 
+  // Local clothing presets mirror the realistic Rocketbox outfit preview.
+  const outfitPalette = outfitStyle ? OUTFIT_PALETTES[outfitStyle] : null;
+  const outfitTop = outfitPalette ? rgbToHex(outfitPalette.top) : null;
+  const outfitBottom = outfitPalette ? rgbToHex(outfitPalette.bottom) : null;
+  const outfitTrim = outfitPalette ? rgbToHex(outfitPalette.trim) : null;
+  const torsoColor = outfitStyle ? (outfitStyle === "light" ? outfitTop! : skin) : top;
+  const chestColor = outfitStyle ? outfitTop! : top;
+  const armColor = outfitStyle ? skin : top;
+  const armTrimColor = outfitStyle ? skin : topShade;
+  const hipColor = outfitStyle ? outfitBottom! : bottom;
+  const thighColor =
+    outfitStyle && (outfitStyle === "light" || outfitStyle === "sports")
+      ? outfitBottom!
+      : outfitStyle
+        ? skin
+        : bottom;
+  const shinColor = outfitStyle ? skin : bottom;
+
   const hairStyle = avatar.hairStyle;
   const hairTheta =
     hairStyle === "crop" ? Math.PI * 0.4 : hairStyle === "short" ? Math.PI * 0.46 : Math.PI * 0.52;
@@ -338,15 +358,15 @@ export function ProceduralAvatar3D({
             </mesh>
             <mesh position={[0, 0.2, 0]}>
               <capsuleGeometry args={[0.05, 0.24, capSeg, limbSeg]} />
-              <meshStandardMaterial color={bottom} roughness={0.86} />
+              <meshStandardMaterial color={shinColor} roughness={0.86} />
             </mesh>
             <mesh position={[0, kneeY - 0.01, 0]}>
               <sphereGeometry args={[0.06, sphereSeg, Math.max(12, sphereSeg - 4)]} />
-              <meshStandardMaterial color={bottom} roughness={0.86} />
+              <meshStandardMaterial color={shinColor} roughness={0.86} />
             </mesh>
             <mesh position={[0, 0.655, 0]}>
               <capsuleGeometry args={[0.074, 0.23, capSeg, limbSeg]} />
-              <meshStandardMaterial color={bottom} roughness={0.86} />
+              <meshStandardMaterial color={thighColor} roughness={0.86} />
             </mesh>
             <mesh position={[0, 0.085, 0.002]}>
               <sphereGeometry args={[0.052, sphereSeg, Math.max(12, sphereSeg - 4)]} />
@@ -358,40 +378,56 @@ export function ProceduralAvatar3D({
         {/* Hips */}
         <mesh position={[0, hipY + 0.035, 0]} scale={[hipHalf, 0.155, depthHalf]}>
           <sphereGeometry args={[1, sphereSeg, Math.max(14, sphereSeg - 6)]} />
-          <meshStandardMaterial color={bottom} roughness={0.86} />
+          <meshStandardMaterial color={hipColor} roughness={0.86} />
         </mesh>
 
         {/* Torso: smooth lathe silhouette in the top colour */}
         <mesh geometry={torsoGeometry} position={[0, torsoBaseY, 0]} scale={[shoulderHalf, 1, depthHalf]}>
-          <meshStandardMaterial color={top} roughness={0.82} />
+          <meshStandardMaterial color={torsoColor} roughness={0.82} />
         </mesh>
         {/* Soft chest forms, clothed in the top colour. Physics moves these when enabled. */}
         <mesh ref={chestL} position={[chestBaseX, chestBaseY, chestBaseZ]} scale={chestBaseScale}>
           <sphereGeometry args={[1, sphereSeg, Math.max(14, sphereSeg - 6)]} />
-          <meshStandardMaterial color={top} roughness={0.8} />
+          <meshStandardMaterial color={chestColor} roughness={0.8} />
         </mesh>
         <mesh ref={chestR} position={[-chestBaseX, chestBaseY, chestBaseZ]} scale={chestBaseScale}>
           <sphereGeometry args={[1, sphereSeg, Math.max(14, sphereSeg - 6)]} />
-          <meshStandardMaterial color={top} roughness={0.8} />
+          <meshStandardMaterial color={chestColor} roughness={0.8} />
         </mesh>
 
-        {/* Waist sash, hem and collar details */}
-        <mesh position={[0, waistY, 0]} scale={[shoulderHalf * 0.84, 1, depthHalf * 0.86]}>
-          <cylinderGeometry args={[1, 1.01, 0.038, latheSeg, 1, true]} />
-          <meshStandardMaterial color={accent} roughness={0.6} />
-        </mesh>
-        <mesh position={[0, waistY, depthHalf * 0.84]}>
-          <boxGeometry args={[0.036, 0.03, 0.012]} />
-          <meshStandardMaterial color={shade(accent, 0.78)} roughness={0.45} metalness={0.35} />
-        </mesh>
-        <mesh position={[0, torsoBaseY + 0.02, 0]} scale={[shoulderHalf * 0.955, 1, depthHalf * 0.98]}>
-          <cylinderGeometry args={[1, 1.01, 0.03, latheSeg, 1, true]} />
-          <meshStandardMaterial color={topShade} roughness={0.84} />
-        </mesh>
-        <mesh position={[0, neckBaseY + 0.002, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 1]}>
-          <torusGeometry args={[0.058, 0.014, 10, latheSeg]} />
-          <meshStandardMaterial color={topShade} roughness={0.78} />
-        </mesh>
+        {/* Waist sash, hem and collar details, or the outfit underband. */}
+        {outfitStyle ? (
+          outfitStyle !== "light" ? (
+            <mesh
+              position={[0, bustY - (outfitStyle === "sports" ? 0.035 : 0.045), 0]}
+              scale={[shoulderHalf * 0.86, 1, depthHalf * 0.88]}
+            >
+              <cylinderGeometry
+                args={[1, 1.01, outfitStyle === "sports" ? 0.07 : outfitStyle === "bra" ? 0.04 : 0.028, latheSeg, 1, true]}
+              />
+              <meshStandardMaterial color={outfitTrim!} roughness={0.7} side={THREE.DoubleSide} />
+            </mesh>
+          ) : null
+        ) : (
+          <>
+            <mesh position={[0, waistY, 0]} scale={[shoulderHalf * 0.84, 1, depthHalf * 0.86]}>
+              <cylinderGeometry args={[1, 1.01, 0.038, latheSeg, 1, true]} />
+              <meshStandardMaterial color={accent} roughness={0.6} />
+            </mesh>
+            <mesh position={[0, waistY, depthHalf * 0.84]}>
+              <boxGeometry args={[0.036, 0.03, 0.012]} />
+              <meshStandardMaterial color={shade(accent, 0.78)} roughness={0.45} metalness={0.35} />
+            </mesh>
+            <mesh position={[0, torsoBaseY + 0.02, 0]} scale={[shoulderHalf * 0.955, 1, depthHalf * 0.98]}>
+              <cylinderGeometry args={[1, 1.01, 0.03, latheSeg, 1, true]} />
+              <meshStandardMaterial color={topShade} roughness={0.84} />
+            </mesh>
+            <mesh position={[0, neckBaseY + 0.002, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 1]}>
+              <torusGeometry args={[0.058, 0.014, 10, latheSeg]} />
+              <meshStandardMaterial color={topShade} roughness={0.78} />
+            </mesh>
+          </>
+        )}
         {/* Neck */}
         <mesh position={[0, shoulderY + 0.052, 0]}>
           <cylinderGeometry args={[0.037, 0.044, 0.11, sphereSeg, 1]} />
@@ -410,16 +446,16 @@ export function ProceduralAvatar3D({
             >
               <mesh position={[0, 0.005, 0]}>
                 <sphereGeometry args={[0.066, sphereSeg, Math.max(12, sphereSeg - 4)]} />
-                <meshStandardMaterial color={top} roughness={0.82} />
+                <meshStandardMaterial color={armColor} roughness={0.82} />
               </mesh>
               {/* Sleeve */}
               <mesh position={[0, -0.105, 0]}>
                 <capsuleGeometry args={[0.056, 0.11, capSeg, limbSeg]} />
-                <meshStandardMaterial color={top} roughness={0.82} />
+                <meshStandardMaterial color={armColor} roughness={0.82} />
               </mesh>
               <mesh position={[0, -0.185, 0]} scale={[1, 0.35, 1]}>
                 <cylinderGeometry args={[0.056, 0.058, 0.11, limbSeg]} />
-                <meshStandardMaterial color={topShade} roughness={0.82} />
+                <meshStandardMaterial color={armTrimColor} roughness={0.82} />
               </mesh>
               {/* Upper arm / elbow / forearm */}
               <mesh position={[0, -0.235, 0]}>

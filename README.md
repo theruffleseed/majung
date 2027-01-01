@@ -138,8 +138,11 @@ procedural clip set.
 
 The table avatar (realistic or procedural) can use an optional soft-body physics layer for the local player only. It is off
 by default, requires an explicit 18+ confirmation in Settings, never runs on remote players, and
-loads its coefficient tables lazily only after it is enabled. It is a TypeScript port of NatuPy;
-see `packages/avatar-physics/NATUPY_LICENSE` and `NATUPY_THIRD_PARTY_NOTICES.md`.
+loads its coefficient tables lazily only after it is enabled. When enabled, the local avatar also
+previews the matching local-only clothing style: light clothing (tank top and shorts), bra, sports
+bra or bikini. Turning it off restores the normal outfit; no clothing choice is sent to other
+players. The physics layer is a TypeScript port of NatuPy; see
+`packages/avatar-physics/NATUPY_LICENSE` and `NATUPY_THIRD_PARTY_NOTICES.md`.
 
 ## More documentation
 
