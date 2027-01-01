@@ -1,5 +1,9 @@
 export function gameServerUrl(): string {
-  return (process.env.NEXT_PUBLIC_GAME_SERVER_URL || "http://localhost:2567").replace(/\/$/, "");
+  const configured = process.env.NEXT_PUBLIC_GAME_SERVER_URL?.trim();
+  if (configured) return configured.replace(/\/$/, "");
+  // Same-origin deployments (unified Next + game server) need no configured URL.
+  if (typeof window !== "undefined") return window.location.origin;
+  return "http://localhost:2567";
 }
 
 export interface RoomProbeResult {
