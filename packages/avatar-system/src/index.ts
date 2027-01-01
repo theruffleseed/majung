@@ -110,7 +110,84 @@ export const BODY_PRESETS: BodyPreset[] = [
   { id: "broad", label: "Broad", height: 1.72, build: "broad", shoulderWidth: 0.41, hipWidth: 0.37, torsoDepth: 0.23, headScale: 0.98, swayVolumeMl: 635.07 },
 ];
 
+export interface AvatarModelOption {
+  id: string;
+  label: string;
+  /** True for self-hosted realistic human GLB avatars; false for the procedural rig. */
+  realistic: boolean;
+  thumbnail?: string;
+  /** NatuPy one-breast volume used by the optional 18+ soft-body layer. */
+  swayVolumeMl?: number;
+}
+
+export const PROCEDURAL_MODEL_ID = "procedural";
+
+export const AVATAR_MODELS: AvatarModelOption[] = [
+  {
+    id: "Female_Adult_08",
+    label: "Grey tee",
+    realistic: true,
+    thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_08.webp",
+    swayVolumeMl: 400,
+  },
+  {
+    id: "Female_Adult_01",
+    label: "Pink shirt",
+    realistic: true,
+    thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_01.webp",
+    swayVolumeMl: 534.21,
+  },
+  {
+    id: "Female_Adult_03",
+    label: "Purple top",
+    realistic: true,
+    thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_03.webp",
+    swayVolumeMl: 534.21,
+  },
+  {
+    id: "Female_Adult_06",
+    label: "Hijab",
+    realistic: true,
+    thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_06.webp",
+    swayVolumeMl: 400,
+  },
+  {
+    id: "Female_Adult_15",
+    label: "Blue blouse",
+    realistic: true,
+    thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_15.webp",
+    swayVolumeMl: 400,
+  },
+  {
+    id: "Female_Adult_17",
+    label: "Green top",
+    realistic: true,
+    thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_17.webp",
+    swayVolumeMl: 400,
+  },
+  {
+    id: "Male_Adult_04",
+    label: "Grey blazer",
+    realistic: true,
+    thumbnail: "/avatars/rocketbox/thumbs/Male_Adult_04.webp",
+    swayVolumeMl: 200,
+  },
+  {
+    id: "Male_Adult_08",
+    label: "Blue shirt",
+    realistic: true,
+    thumbnail: "/avatars/rocketbox/thumbs/Male_Adult_08.webp",
+    swayVolumeMl: 200,
+  },
+  {
+    id: PROCEDURAL_MODEL_ID,
+    label: "Custom (procedural)",
+    realistic: false,
+  },
+];
+
 export const DEFAULT_AVATAR: AvatarConfig = {
+  model: "Female_Adult_08",
   body: "average",
   skin: "tan",
   hairStyle: "short",
@@ -131,6 +208,7 @@ function pickAllowed<T extends { id: string }>(options: readonly T[], value: unk
 export function normalizeAvatarConfig(raw: unknown): AvatarConfig {
   const input = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
+    model: pickAllowed(AVATAR_MODELS, input.model, DEFAULT_AVATAR.model ?? PROCEDURAL_MODEL_ID),
     body: pickAllowed(BODY_PRESETS, input.body, DEFAULT_AVATAR.body),
     skin: pickAllowed(SKIN_TONES, input.skin, DEFAULT_AVATAR.skin),
     hairStyle: pickAllowed(HAIR_STYLES, input.hairStyle, DEFAULT_AVATAR.hairStyle),
@@ -145,6 +223,14 @@ export function normalizeAvatarConfig(raw: unknown): AvatarConfig {
 
 export function bodyPreset(id: string): BodyPreset {
   return BODY_PRESETS.find((b) => b.id === id) ?? BODY_PRESETS[1];
+}
+
+export function avatarModel(id: string | undefined): AvatarModelOption {
+  return AVATAR_MODELS.find((model) => model.id === id) ?? AVATAR_MODELS[AVATAR_MODELS.length - 1];
+}
+
+export function isRealisticModel(id: string | undefined): boolean {
+  return avatarModel(id).realistic;
 }
 
 export function colorHex(options: ColorOption[], id: string): string {

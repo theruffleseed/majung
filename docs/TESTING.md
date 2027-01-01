@@ -21,7 +21,7 @@ pnpm --filter @maju-ng/rulesets test
 # NatuPy parity and safety (49 tests)
 pnpm --filter @maju-ng/avatar-physics test
 
-# avatar presets (4 tests)
+# avatar presets and realistic model defaults (5 tests)
 pnpm --filter @maju-ng/avatar-system test
 
 # shared protocol helpers (4 tests)
@@ -106,7 +106,7 @@ the server-side timeout durations (production default is 1):
   - `tests/helpers.test.ts`: relative seat mapping, match winner/ties, host start checks, labels
     and invite text, room-code input and timer clamps, settings defaults and 18+ gating,
     profile/player-id/session round trips, fan list deduplication, sway drive frame shape.
-  - `tests/render.test.tsx`: server-side render smoke tests for the avatar preview/editor, hand
+  - `tests/render.test.tsx`: server-side render smoke tests for the realistic/procedural avatar preview and editor, hand
     strip, action bar (self turn, claim and robbery choices), 2D table and result panel. These
     catch render-time crashes and missing labels without needing a browser.
   - `tests/connection.test.ts`: starts the real game server as a child process and drives the web

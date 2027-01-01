@@ -26,9 +26,15 @@ and WebSocket upgrades all share one hostname.
   ```
   and upload `node_modules` (pnpm symlinks are relative).
 - The host glibc is older than the Next native SWC binary requires, so build on the server with
-  `next build --webpack`; Next falls back to WASM SWC automatically.
+  `next build --webpack`; Next falls back to WASM SWC automatically. The LVE memory cap also
+  needs `experimental.webpackMemoryOptimizations` and `experimental.cpus: 1` (set in
+  `apps/web/next.config.ts`); run the build with
+  `NODE_OPTIONS=--max-old-space-size=1024 NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_GAME_SERVER_URL= ./node_modules/.bin/next build --webpack`.
 - The build must happen with the app's `NEXT_PUBLIC_GAME_SERVER_URL` unset (or set to the public
   origin) before restarting Passenger via `touch tmp/restart.txt`.
+- `public/avatars/rocketbox/` contains the self-hosted realistic avatar GLBs, shared animation
+  sets and thumbnails (about 14 MB). Sync that folder together with source changes and run
+  `pnpm install` on the server after dependency updates such as `rocketbox-threejs`.
 - `.htaccess` keeps the CloudLinux Passenger block and adds deny rules for source, dependencies,
   logs and `.env`, blocks direct access to repo folders, forces HTTPS (except ACME challenges),
   and leaves `/.well-known/acme-challenge/` reachable.

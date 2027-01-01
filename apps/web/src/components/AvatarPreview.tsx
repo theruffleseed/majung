@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import type { AvatarConfig } from "@maju-ng/shared-types";
-import { avatarPalette, bodyPreset } from "@maju-ng/avatar-system";
+import { avatarModel, avatarPalette, bodyPreset } from "@maju-ng/avatar-system";
 
 export interface AvatarPreviewProps {
   avatar: AvatarConfig;
@@ -16,10 +16,42 @@ const LIP = "#8a4a3c";
 const SHOE = "#2a2622";
 
 /**
- * Flat 2D full-body preview of an avatar. Shared by the home screen, avatar
- * editor, lobby seats, 2D table and HUD so every surface shows the same figure.
+ * Compact avatar preview. Realistic presets use the self-hosted Rocketbox
+ * thumbnail; the procedural model draws its flat SVG figure. Shared by the home
+ * screen, lobby seats, 2D table and HUD so every surface shows the same avatar.
  */
 export function AvatarPreview({ avatar, height = 120, className, muted = false }: AvatarPreviewProps): ReactElement {
+  const model = avatarModel(avatar.model);
+  if (model.realistic && model.thumbnail) {
+    // Rocketbox thumbnails are 16:9 with the figure centred; a 3:4 frame with
+    // object-cover crops the empty sides so the person fills the height.
+    return (
+      <span
+        className={className}
+        style={{
+          width: height * 0.75,
+          maxWidth: "100%",
+          aspectRatio: "3 / 4",
+          height,
+          overflow: "hidden",
+          display: "block",
+          flex: "none",
+          opacity: muted ? 0.55 : 1,
+          filter: muted ? "grayscale(0.75)" : undefined,
+        }}
+      >
+        <img
+          src={model.thumbnail}
+          alt={`${model.label} avatar`}
+          width={256}
+          height={144}
+          loading="lazy"
+          decoding="async"
+          style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }}
+        />
+      </span>
+    );
+  }
   const palette = avatarPalette(avatar);
   const preset = bodyPreset(avatar.body);
   const hw = 20 + (preset.shoulderWidth - 0.36) * 70; // torso half-width

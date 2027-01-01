@@ -114,6 +114,9 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      rocketbox-threejs:
+        specifier: 0.3.0
+        version: 0.3.0(@types/three@0.188.0)(three@0.188.0)
       three:
         specifier: 0.188.0
         version: 0.188.0
@@ -1860,6 +1863,15 @@ packages:
   require-from-string@2.0.2:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
     engines: {node: '>=0.10.0'}
+
+  rocketbox-threejs@0.3.0:
+    resolution: {integrity: sha512-e50Q8ZM88NAr9SOppqGkELXiIvkSyNdKqgeGnSVBYz1f+exX9fv1Og4LKDTC1F+h44zELCXgBaaaC+gMk7KuOQ==}
+    peerDependencies:
+      '@types/three': '>=0.160.0'
+      three: '>=0.160.0'
+    peerDependenciesMeta:
+      '@types/three':
+        optional: true
 
   rollup@4.71.1:
     resolution: {integrity: sha512-5Wu/klxqKQmw8Nm0fihfD8bLQjvHMxaqp1sfJlfWg1mMkKpHcvxeBte2r3Jl1H9Dedm+BheVRtF6Arfsy0+0AQ==}
@@ -3616,6 +3628,12 @@ snapshots:
   readdirp@4.1.2: {}
 
   require-from-string@2.0.2: {}
+
+  rocketbox-threejs@0.3.0(@types/three@0.188.0)(three@0.188.0):
+    dependencies:
+      three: 0.188.0
+    optionalDependencies:
+      '@types/three': 0.188.0
 
   rollup@4.71.1:
     dependencies:

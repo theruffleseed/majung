@@ -3,12 +3,15 @@ import assert from "node:assert/strict";
 import {
   ACCESSORIES,
   AVATAR_CLIPS,
+  AVATAR_MODELS,
   BODY_PRESETS,
   DEFAULT_AVATAR,
   HATS,
+  avatarModel,
   avatarPalette,
   bodyPreset,
   colorHex,
+  isRealisticModel,
   normalizeAvatarConfig,
   SEAT_LABELS,
   SKIN_TONES,
@@ -43,6 +46,27 @@ describe("avatar system", () => {
     }
     for (const preset of BODY_PRESETS) {
       assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, body: preset.id }).body, preset.id);
+    }
+    for (const model of AVATAR_MODELS) {
+      assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, model: model.id }).model, model.id);
+    }
+  });
+
+  it("defaults to a realistic Rocketbox model and migrates legacy profiles", () => {
+    assert.equal(DEFAULT_AVATAR.model, "Female_Adult_08");
+    assert.equal(isRealisticModel(DEFAULT_AVATAR.model), true);
+    assert.equal(isRealisticModel("procedural"), false);
+    assert.equal(isRealisticModel("unknown"), false);
+    assert.equal(avatarModel("Male_Adult_04").label, "Grey blazer");
+    // Profiles saved before model ids existed get the realistic default.
+    const legacy = { ...DEFAULT_AVATAR } as Record<string, unknown>;
+    delete legacy.model;
+    assert.equal(normalizeAvatarConfig(legacy).model, "Female_Adult_08");
+    assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, model: "not-a-model" }).model, "Female_Adult_08");
+    assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, model: "procedural" }).model, "procedural");
+    for (const model of AVATAR_MODELS.filter((entry) => entry.realistic)) {
+      assert.ok(model.thumbnail?.startsWith("/avatars/rocketbox/thumbs/"));
+      assert.ok((model.swayVolumeMl ?? 0) > 0);
     }
   });
 

@@ -4,18 +4,22 @@ import type { ReactNode } from "react";
 import {
   ACCENT_COLORS,
   ACCESSORIES,
+  AVATAR_MODELS,
   BODY_PRESETS,
   BOTTOM_COLORS,
   HAIR_COLORS,
   HAIR_STYLES,
   HATS,
+  PROCEDURAL_MODEL_ID,
   SKIN_TONES,
   TOP_COLORS,
+  avatarModel,
   type ColorOption,
 } from "@maju-ng/avatar-system";
 import type { AvatarConfig } from "@maju-ng/shared-types";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import { useGameStore } from "@/lib/store";
+import { AvatarPreview } from "./AvatarPreview";
 import { LiveAvatarPreview } from "./LiveAvatarPreview";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -98,6 +102,53 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
         <LiveAvatarPreview avatar={avatar} clip={clip} height={compact ? 232 : 340} />
       </div>
 
+      <section className="mt-6" aria-labelledby="character-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="character-heading" className="text-sm font-medium text-ink">
+            Character
+          </h2>
+          <p className="text-xs text-muted">Lifelike presets, or Custom for full styling.</p>
+        </div>
+        <div className={`mt-2 grid gap-2 ${compact ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-5"}`}>
+          {AVATAR_MODELS.map((model) => {
+            const active = (avatar.model ?? "Female_Adult_08") === model.id;
+            return (
+              <button
+                key={model.id}
+                type="button"
+                aria-pressed={active}
+                aria-label={`${model.label} avatar`}
+                onClick={() => setAvatarField("model", model.id)}
+                className={`rounded-xl border bg-[#e8e1d1] p-1.5 text-center transition-colors ${
+                  active ? "border-[#1f5a52] ring-2 ring-[#1f5a52]" : "border-line hover:border-[#8c8473]"
+                }`}
+              >
+                <span className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-[#ded7c7]">
+                  {model.realistic && model.thumbnail ? (
+                    <img
+                      src={model.thumbnail}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <AvatarPreview avatar={{ ...avatar, model: PROCEDURAL_MODEL_ID }} height={compact ? 70 : 80} />
+                  )}
+                </span>
+                <span className="mt-1 block truncate text-[11px] font-medium text-ink">{model.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {avatarModel(avatar.model).realistic ? (
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            Lifelike characters are ready-made looks. Choose Custom to edit body, skin, hair, clothes and accessories.
+          </p>
+        ) : null}
+      </section>
+
+      {avatarModel(avatar.model).realistic ? null : (
       <div className={`grid gap-x-10 ${compact ? "mt-5 gap-y-5" : "mt-8 gap-y-6 sm:grid-cols-2"}`}>
         <Group title="Body">
           <Choices
@@ -139,6 +190,7 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
           />
         </Group>
       </div>
+      )}
     </>
   );
 }

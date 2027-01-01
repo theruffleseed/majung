@@ -19,14 +19,15 @@ describe("unified HTTP server mode", () => {
       },
     });
     await game.server.listen(0, "127.0.0.1");
-    const address = game.transport.server?.address();
+    const address = game.transport.server?.address() as { port: number } | undefined;
     assert.ok(address && typeof address === "object");
     const base = `http://127.0.0.1:${address.port}`;
 
     try {
       const health = await fetch(`${base}/health`);
       assert.equal(health.status, 200);
-      assert.equal((await health.json()).ok, true);
+      const healthBody = (await health.json()) as { ok?: boolean };
+      assert.equal(healthBody.ok, true);
 
       const page = await fetch(`${base}/some-page?x=1`);
       assert.equal(page.status, 200);

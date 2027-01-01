@@ -2,19 +2,23 @@
 
 ## Goals and constraints
 
-- Every player gets a recognisable 3D character built from primitives in code. No paid avatar
-  APIs, no downloaded character packs, no external textures.
-- Avatars are stylised adults. Each has a body preset, skin tone, hair, clothes, accent colour,
-  accessory and optional headwear. All choices are ids from `@maju-ng/avatar-system`, validated
-  and normalised on both client and server (`normalizeAvatarConfig`), so a profile can never
-  smuggle arbitrary geometry, shaders or strings into the room.
-- The 2D fallback renders the same palette and accessories as a flat card, so a player without
-  WebGL sees who is who.
+- Every player gets a recognisable 3D character. The default presets are self-hosted, realistic
+  human avatars from the Microsoft Rocketbox library (MIT), converted by `rocketbox-threejs` and
+  stored under `apps/web/public/avatars/rocketbox/`. The original procedural figure remains
+  available as the "Custom (procedural)" option. No paid avatar API or third-party runtime
+  service is used.
+- All choices are ids from `@maju-ng/avatar-system`, validated and normalised on both client and
+  server (`normalizeAvatarConfig`), so a profile can never smuggle arbitrary geometry, shaders,
+  URLs or strings into the room.
+- The 2D fallback and non-WebGL surfaces show the Rocketbox thumbnail for realistic presets, or
+  the same palette and accessories as a flat SVG card for the procedural figure, so a player
+  without WebGL still sees who is who.
 
 ## Data model
 
 ```ts
 interface AvatarConfig {
+  model?: string;      // AVATAR_MODELS id; defaults to "Female_Adult_08"
   body: "slim" | "average" | "tall" | "petite" | "broad";
   skin: string;        // SKIN_TONES id
   hairStyle: "short" | "crop" | "bob" | "bun" | "long";
@@ -27,39 +31,67 @@ interface AvatarConfig {
 }
 ```
 
-`packages/avatar-system` also exports `BODY_PRESETS` (height, build, widths, head scale and the
-NatuPy volume used by the optional adult physics layer), colour option tables, `DEFAULT_AVATAR`,
-`avatarPalette(config)` and `AVATAR_CLIPS` metadata (`idle`, `thinking`, `draw`, `discard`, `win`,
-`lose`, `react`) with duration, loop flag and procedural motion amplitudes.
+The styling fields (`body`, skin, hair, colours, accessory, hat) are read by the procedural
+model. A realistic preset is a complete ready-made look; the editor hides the procedural-only
+styling controls while a realistic model is active. Profiles saved before `model` existed are
+migrated to `Female_Adult_08` by `normalizeAvatarConfig`; `"procedural"` selects the custom
+figure.
+
+`packages/avatar-system` exports:
+
+- `AVATAR_MODELS`: the realistic presets (`Female_Adult_01`, `03`, `06`, `08`, `15`, `17`,
+  `Male_Adult_04`, `08`) plus `procedural`, each with a label, thumbnail path and, for realistic
+  presets, the NatuPy one-breast volume used by the optional adult physics layer.
+- `BODY_PRESETS` (height, build, widths, head scale and NatuPy volume for the procedural model),
+  colour option tables, `DEFAULT_AVATAR`, `avatarModel(id)`, `isRealisticModel(id)`,
+  `avatarPalette(config)` and `AVATAR_CLIPS` metadata (`idle`, `thinking`, `draw`, `discard`,
+  `win`, `lose`, `react`).
 
 ## Rendering in the web client
 
-- `Avatar3D` builds a smooth, higher-detail procedural figure: a lathe-sculpted torso, rounded
-  hips, sculpted arms with sleeves, elbows, hands and fingers, legs and shoes, a shaped head with
-  jaw, ears, nose, eyes, brows and lips, layered hair per style, hats, hijab drape, glasses,
-  headband and earrings. Segment counts scale with the quality setting (low / medium / high) so
-  phones stay responsive while desktop gets a noticeably smoother surface. Materials use the
-  palette colours with varied roughness and no external textures.
-- Animation is procedural and driven by `AVATAR_CLIPS`: idle breathing bob and sway, a thinking
-  lean, draw/discard arm reaches, a win jump with raised arms, a lose slump and a reaction bounce.
-  A reaction from another seat triggers the react clip and a speech bubble near that avatar.
-- The avatar editor (`/avatar`) and the in-lobby avatar sheet show a live 3D studio preview that
-  updates immediately as options change and plays Idle / React / Win clips. The preview also runs
-  the local 18+ soft-body simulation when it is enabled in Settings, so the effect can be checked
-  before entering a game; without WebGL it falls back to the SVG avatar card.
+- `Avatar3D` is a small switch: realistic presets render through `RocketboxAvatar3D`, and
+  `procedural` renders through `ProceduralAvatar3D`.
+- `RocketboxAvatar3D` calls `loadAvatar({ id, lod, baseUrl })` and the shared
+  `loadClipSet(clipSetUrl(skeleton))` from `rocketbox-threejs`, plays clips through
+  `AvatarAnimator`, and disposes its avatar/animator when unmounted or when the model changes.
+  `detail: "low"` loads the `.low.glb` LOD; medium/high load `.mid.glb`. Meshes use the 1024px
+  texture sets at mid and the shared 80-bone skeleton. Clip mapping is:
+  `idle → idle_breathe`, `thinking/lose → listen`, `draw → idle_look_around`, `discard → talk`,
+  `win/react → wave` (once, then crossfading back to idle). Reduced motion pauses the mixer on
+  the idle pose.
+- `RocketboxAvatar3D` loads its assets from `/avatars/rocketbox/<id>.<lod>.glb` and
+  `/avatars/rocketbox/animations/rocketbox-anims-<female|male>.glb`. Asset references are static
+  and same-origin; nothing is fetched from a third-party host at runtime.
+- `ProceduralAvatar3D` builds a smooth lathe-sculpted figure with layered hair, hats, glasses and
+  clothing from the palette. Its animation is procedural and driven by `AVATAR_CLIPS`: idle
+  breathing bob and sway, thinking lean, draw/discard arm reaches, win jump and lose slump.
+- `AvatarPreview` uses the Rocketbox WebP thumbnail cropped to a portrait frame for realistic
+  presets, and the SVG figure for procedural avatars. `LiveAvatarPreview` mounts the live R3F
+  studio preview with an accessible thumbnail/SVG fallback, so it works before hydration and
+  without WebGL.
+- The avatar editor (`/avatar`) and the in-lobby avatar sheet share `AvatarOptions`: a character
+  picker with the realistic thumbnails and the Custom (procedural) option, the live 3D studio
+  preview, and Idle / React / Win preview controls. When a realistic model is selected the live
+  preview updates immediately and the physics layer can be checked before entering a game.
 - Seats face the centre table: the local player sits at the bottom, the next seat is on the right
-  and the previous seat is on the left, matching the 2D HUD positions. Turn order runs
-  right (next) then left (previous) then back to the viewer.
-- Quality settings scale device pixel ratio and antialiasing for phones. A WebGL probe falls back
-  to the 2D table automatically; the player can also force 2D in settings.
+  and the previous seat is on the left, matching the 2D HUD positions. Turn order runs right
+  (next) then left (previous) then back to the viewer.
+- Quality settings scale device pixel ratio, antialiasing and LOD for phones. A WebGL probe falls
+  back to the 2D table automatically; the player can also force 2D in settings.
 
-## GLB / VRM boundary
+## Assets and licensing
 
-No GLB or VRM files ship with the project. The client keeps one boundary, `AvatarRigAdapter`
-(`packages/avatar-system`), with `kind: "procedural" | "glb" | "vrm"`, `setClip(clip)` and
-`dispose()`. A self-hosted GLB/VRM can later be loaded in `Avatar3D` behind the same clip ids and
-palette without touching game or lobby code. The adapter contract is deliberately renderer
-agnostic.
+- The Rocketbox models, animations and thumbnails under `apps/web/public/avatars/rocketbox/` come
+  from the Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft, MIT License. The
+  unchanged licence is in `LICENSE-ROCKETBOX.md`; `CREDITS.md` includes the citation request.
+- The GLB conversion is from the `rocketbox-threejs` project, MIT License, Copyright (c) 2026
+  bassem chagra (licence in `LICENSE-ROCKETBOX-THREEJS.md`); the runtime npm dependency
+  `rocketbox-threejs@0.3.0` is installed in `apps/web` and bundles the meshopt loader/animator
+  helpers.
+- Files use `EXT_meshopt_compression`, `EXT_texture_webp` and `KHR_mesh_quantization`; the
+  package loads three's meshopt decoder lazily when the first realistic avatar opens. A model's
+  textures and geometry stay on the same origin and are cached by the browser; the service worker
+  does not pre-cache them.
 
 ## Optional adult-only soft-body layer (NatuPy)
 
@@ -77,6 +109,12 @@ agnostic.
   config, or what other players see. Displacements are visually amplified for the small on-screen
   character and clamped to the model's documented limits; softness and damping are exposed only
   as the model's documented ranges.
+- For procedural avatars the N3 offset moves and tilts the separate clothed chest forms. For
+  realistic Rocketbox avatars, `RocketboxAvatar3D` builds a Gaussian chest weight map on the body
+  mesh's rest pose around the two chest centres (derived from the spine and upper-arm bones),
+  maps each vertex's skinning linear transform into model space, and writes the N3 offset into a
+  dynamic position attribute each frame. Turning physics off restores the original geometry
+  attribute exactly. The weight map and inverse transforms are computed once per loaded model.
 - The port is checked against NatuPy's Python golden fixtures (`tests/fixtures/golden.json`,
   36 volume/condition tables × 8 sampled frames) within `1e-6` mm, plus tests for reset, side
   mirroring, tuning limits, bounded response and drive-from-poses derivatives.

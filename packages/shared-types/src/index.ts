@@ -30,7 +30,9 @@ export const DEFAULT_NEXT_HAND_SECONDS = 12;
 export const TURN_SECOND_OPTIONS = [15, 25, 40] as const;
 
 export interface AvatarConfig {
-  /** Body preset id from @maju-ng/avatar-system. */
+  /** Mesh model id from @maju-ng/avatar-system (realistic preset or "procedural"). */
+  model?: string;
+  /** Body preset id from @maju-ng/avatar-system (used by the procedural model). */
   body: string;
   skin: string;
   hairStyle: string;
