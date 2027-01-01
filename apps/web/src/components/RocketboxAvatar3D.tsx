@@ -113,6 +113,9 @@ function prepareChestDeform(avatar: RocketboxAvatar): ChestDeform | null {
   const attr = geometry.getAttribute("position") as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
   if (!attr || attr.count < 50) return null;
 
+  // Measure and weight against the bind pose even if the avatar is already
+  // animated when the player switches physics on mid-session.
+  avatar.skeleton?.pose();
   avatar.scene.updateMatrixWorld(true);
   mesh.skeleton?.update();
   const count = attr.count;
