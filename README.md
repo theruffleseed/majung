@@ -122,9 +122,10 @@ production deployment on cPanel is documented in [`docs/DEPLOYMENT_CPANEL.md`](d
   `scripts/generate-icons.mjs`, run automatically before `dev` and `build`.
 - `scripts/sync-physics-data.mjs` copies the 36 coefficient tables into `apps/web/public/physics/`
   before `dev` and `build`. That folder is generated and git-ignored.
-- `apps/web/public/avatars/rocketbox/` holds the self-hosted Microsoft Rocketbox models,
-  animations and thumbnails (MIT; see the licence and `CREDITS.md` in that folder). The
-  `rocketbox-threejs` npm package (MIT) loads and animates them.
+- `apps/web/public/avatars/rocketbox/` holds the self-hosted Microsoft Rocketbox models
+  (low/high LOD), animations and thumbnails, plus the outfit base bodies and clean 2048px skin
+  maps (MIT; see the licence and `CREDITS.md` in that folder). The `rocketbox-threejs` npm
+  package (MIT) loads and animates them.
 
 ## Avatars
 

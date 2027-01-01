@@ -2,11 +2,118 @@ import * as THREE from "three";
 import type { Avatar as RocketboxAvatar } from "rocketbox-threejs";
 import {
   hexToRgb,
-  outfitColorAt,
+  outfitGarmentAt,
   type OutfitMetrics,
   type OutfitStyle,
   type Rgb,
 } from "./outfits";
+
+export type SkinKind = "female" | "male";
+
+const OUTFIT_BASE_URL = "/avatars/rocketbox/outfit";
+
+// Mean skin colour of the clean Rocketbox sports-body source maps, used to
+// retint the photo skin texture to each avatar preset's face tone.
+const SOURCE_SKIN_AVERAGE: Readonly<Record<SkinKind, Rgb>> = {
+  female: [199, 146, 117],
+  male: [200, 143, 116],
+};
+
+type LoadedImage = ImageBitmap | HTMLImageElement;
+
+export interface SkinTextureSet {
+  kind: SkinKind;
+  colorData: Uint8ClampedArray;
+  width: number;
+  height: number;
+  sourceAverage: Rgb;
+  normalTexture: THREE.Texture;
+  roughnessTexture: THREE.Texture;
+  dispose: () => void;
+}
+
+async function loadImage(url: string, signal?: AbortSignal): Promise<LoadedImage> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`Could not load ${url}: HTTP ${response.status}`);
+  const blob = await response.blob();
+  if (typeof createImageBitmap === "function") {
+    return await createImageBitmap(blob);
+  }
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`Could not decode ${url}`));
+      img.src = objectUrl;
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function closeImage(image: LoadedImage): void {
+  if (typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap) image.close();
+}
+
+function textureFromImage(image: LoadedImage): THREE.Texture {
+  const texture = new THREE.Texture(image as TexImageSource);
+  texture.flipY = false;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Loads the cleaned high-resolution skin colour/normal/roughness maps. */
+export async function loadSkinTextureSet(kind: SkinKind, signal?: AbortSignal): Promise<SkinTextureSet> {
+  if (typeof document === "undefined") throw new Error("Skin maps need a browser document");
+  const base = `${OUTFIT_BASE_URL}/${kind}_skin_`;
+  const [colorImage, normalImage, roughnessImage] = await Promise.all([
+    loadImage(`${base}color.webp`, signal),
+    loadImage(`${base}normal.webp`, signal),
+    loadImage(`${base}roughness.webp`, signal),
+  ]);
+  try {
+    if (signal?.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
+    const width = colorImage.width;
+    const height = colorImage.height;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Could not create a 2D canvas for skin maps");
+    context.drawImage(colorImage as CanvasImageSource, 0, 0, width, height);
+    const colorData = context.getImageData(0, 0, width, height).data;
+    // The colour pixels are copied now; only the normal/roughness bitmaps are
+    // still needed by their GPU textures.
+    closeImage(colorImage);
+    const normalTexture = textureFromImage(normalImage);
+    const roughnessTexture = textureFromImage(roughnessImage);
+    return {
+      kind,
+      colorData,
+      width,
+      height,
+      sourceAverage: SOURCE_SKIN_AVERAGE[kind],
+      normalTexture,
+      roughnessTexture,
+      dispose() {
+        normalTexture.dispose();
+        roughnessTexture.dispose();
+        closeImage(normalImage);
+        closeImage(roughnessImage);
+      },
+    };
+  } catch (error) {
+    closeImage(colorImage);
+    closeImage(normalImage);
+    closeImage(roughnessImage);
+    throw error;
+  }
+}
 
 export interface OutfitSurface {
   mesh: THREE.SkinnedMesh;
@@ -15,10 +122,14 @@ export interface OutfitSurface {
   uvs: Float32Array;
   indices: Uint32Array;
   metrics: OutfitMetrics;
+  skinHex: string;
   skin: Rgb;
-  textures: Map<OutfitStyle, THREE.CanvasTexture>;
-  materials: Map<OutfitStyle, THREE.MeshStandardMaterial>;
+  masculine: boolean;
+  skinMaps: SkinTextureSet;
+  material: THREE.MeshStandardMaterial | null;
+  mapTexture: THREE.CanvasTexture | null;
   active: OutfitStyle | null;
+  activeSkinHex: string | null;
 }
 
 interface Vec3 {
@@ -41,12 +152,16 @@ function bodyMesh(avatar: RocketboxAvatar): THREE.SkinnedMesh | null {
 }
 
 /**
- * Captures the body's bind-pose surface and proportions once while the model is
- * still in its rest pose. Outfit textures are painted in UV space against this
- * surface, then swapped onto the same skinned mesh so the clothes follow every
- * animation and the soft-body deformation without extra geometry.
+ * Captures the base body's bind-pose surface once while the model is still in
+ * its rest pose. Outfit textures are painted in UV space against this surface
+ * and swapped onto the same skinned mesh.
  */
-export function prepareOutfitSurface(avatar: RocketboxAvatar, skinHex: string): OutfitSurface | null {
+export function prepareOutfitSurface(
+  avatar: RocketboxAvatar,
+  skinMaps: SkinTextureSet,
+  skinHex: string,
+  masculine: boolean,
+): OutfitSurface | null {
   const mesh = bodyMesh(avatar);
   if (!mesh) return null;
   const geometry = mesh.geometry as THREE.BufferGeometry;
@@ -135,10 +250,14 @@ export function prepareOutfitSurface(avatar: RocketboxAvatar, skinHex: string): 
     uvs,
     indices,
     metrics,
+    skinHex,
     skin: hexToRgb(skinHex),
-    textures: new Map(),
-    materials: new Map(),
+    masculine,
+    skinMaps,
+    material: null,
+    mapTexture: null,
     active: null,
+    activeSkinHex: null,
   };
 }
 
@@ -148,11 +267,27 @@ export interface OutfitPaintSurface {
   indices: Uint32Array;
   metrics: OutfitMetrics;
   skin: Rgb;
+  masculine?: boolean;
+  /** Clean photographic skin colour map; when present, bare skin keeps its real shading. */
+  skinSource?: {
+    data: Uint8ClampedArray;
+    width: number;
+    height: number;
+    average: Rgb;
+  };
 }
 
-/** Paints skin and garment albedo into an RGBA buffer in UV space. */
-export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyle, size = 1024): Uint8ClampedArray {
-  const { rest, uvs, indices, metrics, skin } = surface;
+function fabricShade(px: number, py: number): number {
+  // High-frequency woven sheen to keep cloth from looking like flat plastic.
+  const weave = Math.sin(px * 1.9) * Math.sin(py * 1.9) * 0.018;
+  const grain = Math.sin(px * 12.9898 + py * 78.233) * 43758.5453;
+  const noise = (grain - Math.floor(grain) - 0.5) * 0.03;
+  return 1 + weave + noise;
+}
+
+/** Paints skin + garment albedo into an RGBA buffer in UV space. */
+export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyle, size = 2048): Uint8ClampedArray {
+  const { rest, uvs, indices, metrics, skin, masculine = false, skinSource } = surface;
   const data = new Uint8ClampedArray(size * size * 4);
   const [sr, sg, sb] = skin;
   for (let i = 0; i < data.length; i += 4) {
@@ -161,6 +296,7 @@ export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyl
     data[i + 2] = sb;
     data[i + 3] = 255;
   }
+
   for (let t = 0; t < indices.length; t += 3) {
     const i1 = indices[t]!;
     const i2 = indices[t + 1]!;
@@ -198,11 +334,39 @@ export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyl
         const x = a * x1 + b * x2 + c * x3;
         const y = a * y1 + b * y2 + c * y3;
         const z = a * z1 + b * z2 + c * z3;
-        const [r, g, bl] = outfitColorAt(x, y, z, metrics, style, skin);
+        const garment = outfitGarmentAt(x, y, z, metrics, style, masculine);
         const offset = (py * size + px) * 4;
-        data[offset] = clamp(r, 0, 255);
-        data[offset + 1] = clamp(g, 0, 255);
-        data[offset + 2] = clamp(bl, 0, 255);
+        if (garment) {
+          const shade = fabricShade(px, py);
+          data[offset] = clamp(garment[0] * shade, 0, 255);
+          data[offset + 1] = clamp(garment[1] * shade, 0, 255);
+          data[offset + 2] = clamp(garment[2] * shade, 0, 255);
+        } else if (skinSource) {
+          const source = skinSource;
+          const sx = Math.min(source.width - 1, Math.floor((px / size) * source.width));
+          const sy = Math.min(source.height - 1, Math.floor((py / size) * source.height));
+          const so = (sy * source.width + sx) * 4;
+          const r = source.data[so]!;
+          const g = source.data[so + 1]!;
+          const b = source.data[so + 2]!;
+          if (r + g + b < 24) {
+            data[offset] = sr;
+            data[offset + 1] = sg;
+            data[offset + 2] = sb;
+          } else {
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const baseLum =
+              0.299 * source.average[0] + 0.587 * source.average[1] + 0.114 * source.average[2];
+            const ratio = 0.55 + 0.45 * (lum / baseLum);
+            data[offset] = clamp(skin[0] * ratio, 0, 255);
+            data[offset + 1] = clamp(skin[1] * ratio, 0, 255);
+            data[offset + 2] = clamp(skin[2] * ratio, 0, 255);
+          }
+        } else {
+          data[offset] = sr;
+          data[offset + 1] = sg;
+          data[offset + 2] = sb;
+        }
         data[offset + 3] = 255;
       }
     }
@@ -210,7 +374,20 @@ export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyl
   return data;
 }
 
-function paintOutfitTexture(surface: OutfitSurface, style: OutfitStyle, size = 1024): THREE.CanvasTexture | null {
+function disposeActiveMaterial(surface: OutfitSurface): void {
+  surface.material?.dispose();
+  surface.mapTexture?.dispose();
+  surface.material = null;
+  surface.mapTexture = null;
+  surface.active = null;
+  surface.activeSkinHex = null;
+}
+
+function paintOutfitTexture(
+  surface: OutfitSurface,
+  style: OutfitStyle,
+  size: number,
+): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -218,7 +395,26 @@ function paintOutfitTexture(surface: OutfitSurface, style: OutfitStyle, size = 1
   const context = canvas.getContext("2d");
   if (!context) return null;
   const image = context.createImageData(size, size);
-  image.data.set(paintOutfitPixels(surface, style, size));
+  image.data.set(
+    paintOutfitPixels(
+      {
+        rest: surface.rest,
+        uvs: surface.uvs,
+        indices: surface.indices,
+        metrics: surface.metrics,
+        skin: surface.skin,
+        masculine: surface.masculine,
+        skinSource: {
+          data: surface.skinMaps.colorData,
+          width: surface.skinMaps.width,
+          height: surface.skinMaps.height,
+          average: surface.skinMaps.sourceAverage,
+        },
+      },
+      style,
+      size,
+    ),
+  );
   context.putImageData(image, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
   texture.flipY = false;
@@ -228,35 +424,36 @@ function paintOutfitTexture(surface: OutfitSurface, style: OutfitStyle, size = 1
   return texture;
 }
 
-export function applyOutfit(surface: OutfitSurface, style: OutfitStyle): void {
-  if (surface.active === style) return;
-  let material = surface.materials.get(style);
-  if (!material) {
-    const texture = paintOutfitTexture(surface, style);
-    if (!texture) return;
-    material = new THREE.MeshStandardMaterial({
-      name: `outfit_${style}`,
-      map: texture,
-      roughness: 0.72,
-      metalness: 0,
-    });
-    surface.textures.set(style, texture);
-    surface.materials.set(style, material);
-  }
+export function applyOutfit(surface: OutfitSurface, style: OutfitStyle, skinHex: string): void {
+  if (surface.active === style && surface.activeSkinHex === skinHex) return;
+  surface.skinHex = skinHex;
+  surface.skin = hexToRgb(skinHex);
+  disposeActiveMaterial(surface);
+  const size = surface.skinMaps.width;
+  const texture = paintOutfitTexture(surface, style, size);
+  if (!texture) return;
+  const material = new THREE.MeshStandardMaterial({
+    name: `outfit_${style}`,
+    map: texture,
+    normalMap: surface.skinMaps.normalTexture,
+    roughnessMap: surface.skinMaps.roughnessTexture,
+    roughness: 1,
+    metalness: 0,
+  });
   surface.mesh.material = material;
+  surface.material = material;
+  surface.mapTexture = texture;
   surface.active = style;
+  surface.activeSkinHex = skinHex;
 }
 
 export function restoreOutfit(surface: OutfitSurface): void {
   if (surface.active === null) return;
   surface.mesh.material = surface.originalMaterial;
-  surface.active = null;
+  disposeActiveMaterial(surface);
 }
 
 export function disposeOutfitSurface(surface: OutfitSurface): void {
   restoreOutfit(surface);
-  for (const material of surface.materials.values()) material.dispose();
-  for (const texture of surface.textures.values()) texture.dispose();
-  surface.materials.clear();
-  surface.textures.clear();
+  surface.skinMaps.dispose();
 }

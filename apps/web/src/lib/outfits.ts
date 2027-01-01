@@ -123,117 +123,134 @@ function smoothRange(a: number, b: number, x: number): number {
 }
 
 /**
- * Picks the albedo for a body-surface texel from its bind-pose position. Called
- * once per texel while generating an outfit texture. Kept pure so it is easy to
- * tune and test without WebGL.
+ * Returns the garment colour for a body-surface texel from its bind-pose
+ * position, or null when the texel is bare skin. Called once per texel while
+ * generating an outfit texture.
  */
-export function outfitColorAt(
+export function outfitGarmentAt(
   x: number,
   y: number,
   z: number,
   metrics: OutfitMetrics,
   style: OutfitStyle,
-  skin: Rgb,
-): Rgb {
+  masculine = false,
+): Rgb | null {
   const palette = OUTFIT_PALETTES[style];
   const half = torsoHalfAt(metrics, y);
   const ax = Math.abs(x);
-  let color: Rgb = skin;
+  let color: Rgb | null = null;
 
   // Footwear stays simple so the body reads as dressed, not as a bare mannequin.
   if (y < metrics.ankleY + 0.045) {
-    return y < metrics.ankleY - 0.035 ? palette.sole : palette.shoe;
+    return y < metrics.ankleY - 0.075 ? palette.sole : palette.shoe;
   }
 
-  if (style === "light") {
-    // Fitted tank top with a scooped neckline and shoulder straps.
-    const neckCut = 0.06 * Math.exp(-((x / 0.048) ** 2));
-    const strap = 0.11 * Math.exp(-(((ax - 0.082) / 0.024) ** 2));
-    let topY = metrics.chestY + 0.07 + strap - neckCut;
-    topY -= 0.04 * smoothRange(metrics.armSpan * 0.78, metrics.armSpan * 1.05, ax);
-    const hem = metrics.hipY + 0.1;
-    if (y > hem && y < topY && ax < half * 0.98) {
-      color = y < hem + 0.025 ? palette.trim : palette.top;
-    }
+  // Masculine avatars get a tank top for sports and trunk/brief bottoms for
+  // the bra/bikini settings instead of painted bra cups.
+  const topStyle: OutfitStyle = masculine && style === "sports" ? "light" : style;
+  const topPalette = OUTFIT_PALETTES[topStyle];
+  const skipTop = masculine && (style === "bra" || style === "bikini");
 
-    // Above-knee shorts over the hips and both thighs.
-    const top = metrics.hipY + 0.115;
-    if (y < top && ax < metrics.hipHalf * 0.96) {
-      const hemY = metrics.hipY - 0.3 + 0.05 * (ax / Math.max(0.001, metrics.hipHalf)) ** 2;
-      if (y > hemY) color = y > top - 0.028 ? palette.trim : palette.bottom;
-    }
-  } else if (style === "bra") {
-    // Underbust band all around, shaped cups at the front and shoulder straps.
-    if (y > metrics.chestY - 0.095 && y < metrics.chestY - 0.05 && ax < half * 0.98) {
-      color = palette.top;
-    }
-    if (z > 0) {
-      for (const side of [-1, 1] as const) {
-        const dx = (x - side * metrics.chestX) / (metrics.chestX * 1.12);
-        const dy = (y - metrics.chestY) / 0.1;
-        if (dx * dx + dy * dy < 1) color = palette.top;
+  if (!skipTop) {
+    if (topStyle === "light") {
+      // Fitted tank top with a scooped neckline and shoulder straps.
+      const neckCut = 0.06 * Math.exp(-((x / 0.048) ** 2));
+      const strap = 0.11 * Math.exp(-(((ax - 0.082) / 0.024) ** 2));
+      let topY = metrics.chestY + 0.07 + strap - neckCut;
+      topY -= 0.04 * smoothRange(metrics.armSpan * 0.78, metrics.armSpan * 1.05, ax);
+      const hem = metrics.hipY + 0.1;
+      if (y > hem && y < topY && ax < half * 0.98) {
+        color = y < hem + 0.025 ? topPalette.trim : topPalette.top;
+      }
+    } else if (topStyle === "bra") {
+      // Underbust band all around, shaped cups at the front and shoulder straps.
+      if (y > metrics.chestY - 0.095 && y < metrics.chestY - 0.05 && ax < half * 0.98) {
+        color = topPalette.top;
+      }
+      if (z > 0) {
+        for (const side of [-1, 1] as const) {
+          const dx = (x - side * metrics.chestX) / (metrics.chestX * 1.12);
+          const dy = (y - metrics.chestY) / 0.1;
+          if (dx * dx + dy * dy < 1) color = topPalette.top;
+        }
+      }
+      const strapX = metrics.chestX * 0.95;
+      if (
+        Math.abs(ax - strapX) < 0.016 &&
+        y > metrics.chestY + 0.04 &&
+        y < metrics.shoulderY + 0.055 &&
+        ax < half * 1.1
+      ) {
+        color = topPalette.top;
+      }
+    } else if (topStyle === "sports") {
+      // Wider sports bra with a scoop neck, trim underband and racer back.
+      const scoop = 0.045 * Math.exp(-((x / 0.052) ** 2));
+      let topY = metrics.chestY + 0.1 - scoop;
+      topY -= 0.06 * smoothRange(metrics.armSpan * 0.82, metrics.armSpan * 1.08, ax);
+      const bandTop = metrics.chestY - 0.105;
+      if (y > bandTop && y < topY && ax < half * 0.99) {
+        color = y < bandTop + 0.032 ? topPalette.trim : topPalette.top;
+      }
+      if (
+        z < -0.02 &&
+        y > metrics.chestY - 0.08 &&
+        y < metrics.shoulderY + 0.005 &&
+        ax < metrics.armSpan * 0.48
+      ) {
+        color = topPalette.top;
+      }
+    } else {
+      // Triangle bikini cups with halter straps and a thin underbust band.
+      if (y > metrics.chestY - 0.08 && y < metrics.chestY - 0.055 && ax < half * 0.97) {
+        color = topPalette.top;
+      }
+      if (z > 0) {
+        for (const side of [-1, 1] as const) {
+          const dx = x - side * metrics.chestX;
+          const dy = y - (metrics.chestY + 0.005);
+          if (dy > -0.075 && dy < 0.08) {
+            const frac = (dy + 0.075) / 0.155;
+            const hw =
+              metrics.chestX * 1.15 * Math.max(0.15, Math.min(1, 0.15 + 0.85 * Math.sqrt(clamp01(frac))));
+            if (Math.abs(dx) < hw) {
+              color = Math.abs(dx) > hw - 0.014 || dy < -0.062 ? topPalette.trim : topPalette.top;
+            }
+          }
+        }
+        const t = clamp01(
+          (y - (metrics.chestY + 0.05)) / Math.max(1e-4, metrics.neckY - 0.025 - (metrics.chestY + 0.05)),
+        );
+        for (const side of [-1, 1] as const) {
+          const lineX = side * (metrics.chestX * 0.92 + (0.022 - metrics.chestX * 0.92) * t);
+          if (Math.abs(x - lineX) < 0.011 && y > metrics.chestY + 0.05 && y < metrics.neckY - 0.02) {
+            color = topPalette.top;
+          }
+        }
       }
     }
-    const strapX = metrics.chestX * 0.95;
-    if (Math.abs(ax - strapX) < 0.016 && y > metrics.chestY + 0.04 && y < metrics.shoulderY + 0.055 && ax < half * 1.1) {
-      color = palette.top;
-    }
+  }
 
+  if (style === "light" || style === "sports") {
+    // Shorts over the hips and upper thighs.
+    const top = metrics.hipY + (style === "sports" ? 0.115 : 0.115);
+    if (y < top && ax < metrics.hipHalf * 0.96) {
+      const hemY = metrics.hipY - 0.3 + 0.05 * (ax / Math.max(0.001, metrics.hipHalf)) ** 2;
+      if (y > hemY) {
+        if (style === "sports" && ax > metrics.hipHalf * 0.8) color = palette.trim;
+        else if (y > top - (style === "sports" ? 0.03 : 0.028)) color = palette.trim;
+        else color = palette.bottom;
+      }
+    }
+  } else if (style === "bra") {
+    // High-cut briefs matched to the bra.
     const top = metrics.hipY + 0.075;
     if (y < top && y > metrics.hipY - 0.13 && ax < metrics.hipHalf * 0.98) {
       const bottomY = metrics.hipY - 0.105 + 0.135 * (ax / Math.max(0.001, metrics.hipHalf)) ** 1.35;
       if (y > bottomY) color = y > top - 0.026 ? palette.trim : palette.bottom;
     }
-  } else if (style === "sports") {
-    // Wider sports bra with a scoop neck, trim underband and racer back.
-    const scoop = 0.045 * Math.exp(-((x / 0.052) ** 2));
-    let topY = metrics.chestY + 0.1 - scoop;
-    topY -= 0.06 * smoothRange(metrics.armSpan * 0.82, metrics.armSpan * 1.08, ax);
-    const bandTop = metrics.chestY - 0.105;
-    if (y > bandTop && y < topY && ax < half * 0.99) {
-      color = y < bandTop + 0.032 ? palette.trim : palette.top;
-    }
-    if (z < -0.02 && y > metrics.chestY - 0.08 && y < metrics.shoulderY + 0.005 && ax < metrics.armSpan * 0.48) {
-      color = palette.top;
-    }
-
-    const top = metrics.hipY + 0.115;
-    if (y < top && ax < metrics.hipHalf * 0.96) {
-      const hemY = metrics.hipY - 0.3 + 0.05 * (ax / Math.max(0.001, metrics.hipHalf)) ** 2;
-      if (y > hemY) {
-        if (ax > metrics.hipHalf * 0.8) color = palette.trim;
-        else color = y > top - 0.03 ? palette.trim : palette.bottom;
-      }
-    }
   } else {
-    // Triangle bikini cups with halter straps and a thin underbust band.
-    if (y > metrics.chestY - 0.08 && y < metrics.chestY - 0.055 && ax < half * 0.97) {
-      color = palette.top;
-    }
-    if (z > 0) {
-      for (const side of [-1, 1] as const) {
-        const dx = x - side * metrics.chestX;
-        const dy = y - (metrics.chestY + 0.005);
-        if (dy > -0.075 && dy < 0.08) {
-          const frac = (dy + 0.075) / 0.155;
-          const hw =
-            metrics.chestX * 1.15 * Math.max(0.15, Math.min(1, 0.15 + 0.85 * Math.sqrt(clamp01(frac))));
-          if (Math.abs(dx) < hw) {
-            color = Math.abs(dx) > hw - 0.014 || dy < -0.062 ? palette.trim : palette.top;
-          }
-        }
-      }
-      const t = clamp01(
-        (y - (metrics.chestY + 0.05)) / Math.max(1e-4, metrics.neckY - 0.025 - (metrics.chestY + 0.05)),
-      );
-      for (const side of [-1, 1] as const) {
-        const lineX = side * (metrics.chestX * 0.92 + (0.022 - metrics.chestX * 0.92) * t);
-        if (Math.abs(x - lineX) < 0.011 && y > metrics.chestY + 0.05 && y < metrics.neckY - 0.02) {
-          color = palette.top;
-        }
-      }
-    }
-
+    // High-cut bikini bottoms with waist trim and hip ties.
     const top = metrics.hipY + 0.07;
     if (y < top && y > metrics.hipY - 0.1 && ax < metrics.hipHalf * 0.97) {
       const bottomY = metrics.hipY - 0.095 + 0.14 * (ax / Math.max(0.001, metrics.hipHalf)) ** 1.35;
@@ -246,4 +263,16 @@ export function outfitColorAt(
   }
 
   return color;
+}
+
+export function outfitColorAt(
+  x: number,
+  y: number,
+  z: number,
+  metrics: OutfitMetrics,
+  style: OutfitStyle,
+  skin: Rgb,
+  masculine = false,
+): Rgb {
+  return outfitGarmentAt(x, y, z, metrics, style, masculine) ?? skin;
 }

@@ -54,8 +54,8 @@ figure.
 - `RocketboxAvatar3D` calls `loadAvatar({ id, lod, baseUrl })` and the shared
   `loadClipSet(clipSetUrl(skeleton))` from `rocketbox-threejs`, plays clips through
   `AvatarAnimator`, and disposes its avatar/animator when unmounted or when the model changes.
-  `detail: "low"` loads the `.low.glb` LOD; medium/high load `.mid.glb`. Meshes use the 1024px
-  texture sets at mid and the shared 80-bone skeleton. Clip mapping is:
+  `detail: "low"` loads the `.low.glb` LOD; medium/high load the `.high.glb` LOD with 2048px
+  textures and the shared 80-bone skeleton. Clip mapping is:
   `idle → idle_breathe`, `thinking/lose → listen`, `draw → idle_look_around`, `discard → talk`,
   `win/react → wave` (once, then crossfading back to idle). Reduced motion pauses the mixer on
   the idle pose.
@@ -88,6 +88,10 @@ figure.
   bassem chagra (licence in `LICENSE-ROCKETBOX-THREEJS.md`); the runtime npm dependency
   `rocketbox-threejs@0.3.0` is installed in `apps/web` and bundles the meshopt loader/animator
   helpers.
+- The outfit base bodies `Outfit_Female.high.glb` and `Outfit_Male.high.glb` are texture-stripped
+  derivatives of Rocketbox `Sports_Female_01` and `Sports_Male_01`; the clean skin maps in
+  `outfit/` remove their original swimwear fabric and retain the photographic skin
+  colour/normal/roughness detail (MIT, same Rocketbox licence and credits).
 - Files use `EXT_meshopt_compression`, `EXT_texture_webp` and `KHR_mesh_quantization`; the
   package loads three's meshopt decoder lazily when the first realistic avatar opens. A model's
   textures and geometry stay on the same origin and are cached by the browser; the service worker
@@ -116,13 +120,21 @@ figure.
   `physicsCondition` setting, are never added to `AvatarConfig`, are never sent to the server, and
   are never shown on other players' avatars. Confirming 18+ and enabling the physics layer are
   required before any outfit preview appears; turning physics off restores the original outfit.
-- Realistic Rocketbox bodies use a generated UV texture painted over the body mesh's skin and
-  clothing regions (using the bind-pose surface and each preset's skin tone) so the tank top, bra,
-  sports bra, briefs and bikini follow the skinned mesh and the soft-body deformation with no extra
-  geometry. The procedural avatar uses the same palette and geometry colour changes. Outfit
-  textures are generated on-device, cached per loaded avatar, and disposed when the avatar unloads. Displacements are visually amplified for the small on-screen
-  character and clamped to the model's documented limits; softness and damping are exposed only
-  as the model's documented ranges.
+- For realistic avatars the outfit layer keeps the selected avatar's head, face and hair, and
+  swaps in the skinned sports-body base derived from Rocketbox `Sports_Female_01` /
+  `Sports_Male_01` (same 80-bone rig and bone positions, so both animate in lockstep). That body
+  has real exposed-skin geometry instead of recoloured shirt/jeans geometry. Its cleaned
+  2048px photographic skin colour, normal and roughness maps are loaded from
+  `/avatars/rocketbox/outfit/` and retinted to the selected preset's skin tone.
+- Outfit albedo is painted on-device at 2048px over the base body's UV surface: tank top, bra,
+  sports bra, briefs and bikini shapes are evaluated from bind-pose coordinates, with woven cloth
+  variation and matching trim. The same base body receives the NatuPy chest deformation, so the
+  clothes and skin move together. Normal/roughness maps stay shared, generated textures are
+  disposed when the avatar unloads or changes style, and the procedural avatar uses the same
+  palette on its primitive geometry.
+- Displacements are visually amplified for the small on-screen character and clamped to the
+  model's documented limits; softness and damping are exposed only as the model's documented
+  ranges.
 - For procedural avatars the N3 offset moves and tilts the separate clothed chest forms. For
   realistic Rocketbox avatars, `RocketboxAvatar3D` builds a Gaussian chest weight map on the body
   mesh's rest pose around the two chest centres (derived from the spine and upper-arm bones),

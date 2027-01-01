@@ -30,6 +30,7 @@ import {
   OUTFIT_PALETTES,
   OUTFIT_STYLES,
   outfitColorAt,
+  outfitGarmentAt,
   outfitStyleForCondition,
   type OutfitMetrics,
 } from "../src/lib/outfits.ts";
@@ -315,4 +316,11 @@ test("clothing previews map to physics conditions and paint distinct outfits", (
   assert.deepEqual(at(0, 0.9, 0.08, "light"), OUTFIT_PALETTES.light.bottom);
   assert.deepEqual(at(0, 0.9, 0.08, "bra"), OUTFIT_PALETTES.bra.bottom);
   assert.deepEqual(at(0.1, 0.09, 0.08, "sports"), OUTFIT_PALETTES.sports.shoe);
+  // Bare arm/wrist is not a garment, and masculine bra/bikini settings omit the top.
+  assert.equal(outfitGarmentAt(0.32, 1.38, 0, metrics, "bra"), null);
+  assert.equal(outfitGarmentAt(0.074, 1.248, 0.1, metrics, "bra", true), null);
+  assert.deepEqual(
+    outfitGarmentAt(0.074, 1.248, 0.1, metrics, "sports", true),
+    OUTFIT_PALETTES.light.top,
+  );
 });
