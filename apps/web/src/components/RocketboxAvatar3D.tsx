@@ -247,6 +247,7 @@ export function RocketboxAvatar3D({
   seed = 0,
 }: RocketboxAvatar3DProps) {
   const [loaded, setLoaded] = useState<RocketboxAvatar | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const avatarRef = useRef<RocketboxAvatar | null>(null);
   const animatorRef = useRef<AvatarAnimator | null>(null);
   const clipsRef = useRef<ClipSet | null>(null);
@@ -263,6 +264,7 @@ export function RocketboxAvatar3D({
   const damping = physics?.damping ?? 0.75;
   const physicsOn = Boolean(physics?.enabled) && !reducedMotion;
   const lod = detail === "low" ? "low" : "mid";
+  const loadKey = `${modelId}:${lod}`;
 
   const drives = useMemo(() => {
     const out = {} as Record<AvatarClipId, number[][]>;
@@ -275,6 +277,7 @@ export function RocketboxAvatar3D({
     let cancelled = false;
     const controller = new AbortController();
     setLoaded(null);
+    setLoadedKey(null);
     (async () => {
       try {
         const next = await loadAvatar({ id: modelId, lod, baseUrl: ASSET_BASE }, { signal: controller.signal });
@@ -299,6 +302,7 @@ export function RocketboxAvatar3D({
         animatorRef.current = animator;
         appliedClipRef.current = null;
         setLoaded(next);
+        setLoadedKey(loadKey);
       } catch (error) {
         if (!cancelled && (error as Error)?.name !== "AbortError") {
           console.warn(`[avatar] could not load ${modelId}:`, error);
@@ -314,7 +318,7 @@ export function RocketboxAvatar3D({
       avatarRef.current?.dispose();
       avatarRef.current = null;
     };
-  }, [modelId, lod]);
+  }, [modelId, lod, loadKey]);
 
   // Switch the shared Rocketbox animation clip when gameplay state changes.
   useEffect(() => {
@@ -448,6 +452,6 @@ export function RocketboxAvatar3D({
     }
   });
 
-  if (!loaded) return null;
+  if (!loaded || loadedKey !== loadKey) return null;
   return <primitive object={loaded.scene} dispose={null} />;
 }
