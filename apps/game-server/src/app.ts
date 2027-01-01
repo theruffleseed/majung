@@ -1,3 +1,4 @@
+import type { IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
 import { Server } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import type express from "express";
@@ -20,6 +21,16 @@ export interface CreateServerOptions {
    * integration tests pass a small value to exercise timeout paths quickly.
    */
   timerScale?: number;
+  /**
+   * Share an existing HTTP server instead of letting Colyseus create and bind
+   * its own. Used by the unified Next + game-server entry point.
+   */
+  httpServer?: HttpServer;
+  /**
+   * Handler for requests that are not Colyseus HTTP routes. When provided, it
+   * replaces the default JSON 404 and receives every non-game request.
+   */
+  fallback?: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>;
 }
 
 export interface GameServerHandle {
@@ -38,7 +49,12 @@ export function createGameServer(options: CreateServerOptions = {}): GameServerH
   const startedAt = Date.now();
   const webAppUrl = options.webAppUrl ?? process.env.WEB_APP_URL;
 
-  const transport = new WebSocketTransport();
+  const transport = options.httpServer
+    ? new WebSocketTransport({ noServer: true })
+    : new WebSocketTransport();
+  if (options.httpServer) {
+    transport.attachToServer(options.httpServer);
+  }
   const configureExpress = (app: express.Application): void => {
     app.disable("x-powered-by");
 
@@ -82,9 +98,20 @@ export function createGameServer(options: CreateServerOptions = {}): GameServerH
       res.redirect(302, `${webAppUrl.replace(/\/$/, "")}/join?code=${code}`);
     });
 
-    app.use((_req, res) => {
-      res.status(404).json({ error: "NOT_FOUND" });
-    });
+    if (options.fallback) {
+      const fallback = options.fallback;
+      // Register a real root route so Colyseus does not claim GET / for itself.
+      app.get("/", (req, res, next) => {
+        Promise.resolve(fallback(req, res)).catch(next);
+      });
+      app.use((req, res, next) => {
+        Promise.resolve(fallback(req, res)).catch(next);
+      });
+    } else {
+      app.use((_req, res) => {
+        res.status(404).json({ error: "NOT_FOUND" });
+      });
+    }
   };
 
   const server = new Server({
