@@ -8,9 +8,11 @@
 #   WEB_APP_URL=https://play.example.com
 #   WEB_DOMAIN=play.example.com
 #   GAME_DOMAIN=game.example.com
+#   POSTGRES_PASSWORD=a-long-random-password
 #
-# PostgreSQL is optional at runtime: the game server runs fully in memory unless
-# DATABASE_URL is set AND a Prisma client has been generated for the image.
+# PostgreSQL is enabled by default: the game-server image applies Prisma
+# migrations on start when DATABASE_URL is non-empty. Set DATABASE_URL to an
+# empty string to run in memory only (the migrate step is then skipped).
 
 services:
   web:
@@ -24,6 +26,12 @@ services:
       # configured WEB_DOMAIN over HTTPS.
       - "3000:3000"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   game-server:
     build:
@@ -34,7 +42,7 @@ services:
       PORT: 2567
       HOST: 0.0.0.0
       WEB_APP_URL: ${WEB_APP_URL:-}
-      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-majung}:${POSTGRES_PASSWORD:-majung}@db:5432/${POSTGRES_DB:-majung}?schema=public}
     ports:
       # Direct local access at http://localhost:2567; Caddy also proxies the
       # configured GAME_DOMAIN over HTTPS.
@@ -42,6 +50,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2567/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   db:
     image: postgres:16-alpine
@@ -73,8 +87,10 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      - web
-      - game-server
+      web:
+        condition: service_healthy
+      game-server:
+        condition: service_healthy
 
 volumes:
   majung-db:

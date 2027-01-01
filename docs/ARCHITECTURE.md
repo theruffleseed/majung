@@ -78,9 +78,16 @@ PLAYING --matchComplete--> FINISHED --all connected vote rematch--> PLAYING (fre
 
 `apps/game-server/src/persistence.ts` defines a small `Persistence` interface. With no
 `DATABASE_URL` the server uses `NoopPersistence` and runs entirely in memory. With
-`DATABASE_URL` set and a generated Prisma client, `PrismaPersistence` writes rooms, guest
-sessions, completed hands with per-player rows, and final match summaries. Writes are
-fire-and-forget with logged failures so a database outage never blocks a live hand.
+`DATABASE_URL` set and a generated Prisma client (`@prisma/client` 6.19, generated from
+`prisma/schema.prisma`), `PrismaPersistence` writes rooms, guest sessions, completed hands with
+per-player rows, and final match summaries. Writes are fire-and-forget with logged failures so a
+database outage never blocks a live hand.
+
+`prisma/migrations/20270101000000_init` is the initial PostgreSQL schema. `pnpm db:generate`
+regenerates the client and `pnpm db:migrate` applies migrations. The game-server Docker image
+generates the client for x64 and arm64 Debian OpenSSL 3 targets during build and runs
+`prisma migrate deploy` before startup when `DATABASE_URL` is set. Local development without a
+database needs neither step.
 
 ## Packages and build
 

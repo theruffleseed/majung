@@ -10,9 +10,14 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -r lint"
+    "lint": "pnpm -r lint",
+    "db:generate": "pnpm --filter @maju-ng/game-server prisma:generate",
+    "db:migrate": "pnpm --filter @maju-ng/game-server prisma:migrate",
+    "test:prisma": "pnpm --filter @maju-ng/game-server test:prisma"
   },
   "devDependencies": {
+    "@prisma/client": "6.19.0",
+    "prisma": "6.19.0",
     "tsx": "4.23.18",
     "typescript": "5.9.3",
     "vitest": "3.2.7"

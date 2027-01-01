@@ -65,7 +65,18 @@ Phases are ordered so each one leaves a testable artefact. Status is updated as 
       environment (Turbopack native bindings are unavailable here); see TESTING.md.
 - [ ] Container build verified (Docker is not available in the development environment; configs
       were reviewed but not executed).
-- [ ] Live Prisma migration verified against PostgreSQL (no database is available locally).
+- [x] Prisma client generation, migration SQL and persistence verified against PGlite
+      (PostgreSQL 19 WASM) wire server; native PostgreSQL 16 and Docker were unavailable here.
+
+## Phase 8 — Production deployment
+
+- [x] Prisma 6.19 dependencies, initial migration, `db:generate`/`db:migrate` scripts, mid-match
+      profile support, and generated client in the game-server Docker image.
+- [x] Compose defaults to PostgreSQL, runs migrations on game-server start, health checks for web,
+      game server and database, Caddy waits for healthy services; `.env.example` added.
+- [x] Prisma migration and `PrismaPersistence` verified against a Postgres wire-protocol server.
+- [ ] Build Docker images and run Compose on a real host (no Docker daemon here).
+- [ ] Verify TLS/domains with Caddy on public hostnames and configure production DNS/backups.
 
 ## Phase 7 — Browser playtest and polish
 

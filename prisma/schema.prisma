@@ -3,7 +3,9 @@
 // guest, completed hand and final match records.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // Covers local dev hosts plus the x64 and arm64 Docker runtimes (OpenSSL 3).
+  binaryTargets = ["native", "debian-openssl-3.0.x", "linux-arm64-openssl-3.0.x"]
 }
 
 datasource db {

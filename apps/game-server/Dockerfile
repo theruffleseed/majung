@@ -11,6 +11,10 @@ COPY scripts ./scripts
 COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile
 
+# Generate the Prisma client for the runtime platform. The schema lists the
+# x64 and arm64 Debian OpenSSL 3 targets used by this image.
+RUN pnpm --filter @maju-ng/game-server prisma:generate
+
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
 ENV PNPM_HOME=/pnpm
@@ -22,4 +26,6 @@ ENV PORT=2567
 ENV HOST=0.0.0.0
 EXPOSE 2567
 USER node
-CMD ["pnpm", "--filter", "@maju-ng/game-server", "start"]
+# Apply pending Prisma migrations when a database is configured, then start the
+# server. Without DATABASE_URL the game server runs in memory.
+CMD ["sh", "-c", "if [ -n \"$DATABASE_URL\" ]; then pnpm --filter @maju-ng/game-server prisma:migrate || exit 1; fi; exec pnpm --filter @maju-ng/game-server start"]

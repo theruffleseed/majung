@@ -167,10 +167,8 @@ describe("persistence", () => {
     assert.match(logged, /recordHand failed/);
   });
 
-  it("falls back to NoopPersistence without DATABASE_URL or a generated client", async () => {
+  it("uses NoopPersistence when DATABASE_URL is not set", async () => {
     const noDb = await createPersistenceFromEnv({});
     assert.ok(noDb instanceof NoopPersistence);
-    const noClient = await createPersistenceFromEnv({ DATABASE_URL: "postgres://localhost/majung" });
-    assert.ok(noClient instanceof NoopPersistence);
   });
 });

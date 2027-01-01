@@ -30,7 +30,8 @@ pnpm --filter @maju-ng/shared-types test
 # tile helpers (4 tests)
 pnpm --filter @maju-ng/ui test
 
-# server integration with real Colyseus SDK clients (12) and persistence (6)
+# server integration with real Colyseus SDK clients (12), persistence (6) and
+# optional Prisma integration (2; skipped unless RUN_PRISMA_TESTS=1 + DATABASE_URL)
 pnpm --filter @maju-ng/game-server test
 
 # web helpers, render smoke tests and live connection test (15 tests)
@@ -128,6 +129,27 @@ These require a browser and are listed for release verification:
 - `apps/web/tsconfig.json` sets `allowImportingTsExtensions` so the Node test runner files can
   import `../src/...ts` directly while Next type-checks the same project.
 
+## Prisma integration verification
+
+The optional `apps/game-server/tests/prisma.integration.test.ts` suite runs against a migrated
+PostgreSQL-compatible database:
+
+```bash
+RUN_PRISMA_TESTS=1 DATABASE_URL=postgresql://... pnpm --filter @maju-ng/game-server test:prisma
+```
+
+In this environment native PostgreSQL 16 could not start under PRoot (`shmget` returns `EIO`), and
+Docker is unavailable. Instead the migration and persistence path were verified against PGlite
+0.6.4 (PostgreSQL 19 WASM) exposed through a `pglite-server` wire-protocol socket, using the glibc
+Node 22 runtime for the Prisma engine:
+
+- `prisma migrate deploy` applied `20270101000000_init` successfully.
+- `prisma.integration.test.ts` passed both tests: room/guest/hand/match writes and reads through
+  `PrismaPersistence`, guest hand counters, and `createPersistenceFromEnv` selecting
+  `PrismaPersistence` (and the no-op adapter without `DATABASE_URL`).
+
+In the standard test run that suite is skipped and not executed.
+
 ## Phase 7 test notes
 
 - Real Chromium click-through was not possible in the build environment: the cached Playwright
@@ -154,4 +176,8 @@ These require a browser and are listed for release verification:
   by a timed integration test, because the minimum turn setting is 10 seconds and tests keep a
   short timeout. A future test can inject a faster clock.
 - No browser end-to-end suite (Playwright) is configured in this environment.
-- Docker images and Prisma migrations were not executed locally (no Docker or PostgreSQL here).
+- Docker images and Compose were not built or run locally (no Docker daemon). The game-server
+  Dockerfile runs `prisma generate` at build time and `prisma migrate deploy` at start when
+  `DATABASE_URL` is set.
+- Native PostgreSQL 16 and Caddy/TLS on public hostnames were not run locally; Prisma migration and
+  persistence were verified with PGlite's Postgres wire server (see above).

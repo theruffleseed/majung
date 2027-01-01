@@ -61,15 +61,25 @@ See [`docs/TESTING.md`](docs/TESTING.md) for test inventory and the browser chec
 | `DATABASE_URL` | game server | – | Enables Prisma persistence when a generated Prisma client is present |
 | `NEXT_PUBLIC_GAME_SERVER_URL` | web build | `http://localhost:2567` | Game server URL the browser connects to (inlined at build time) |
 
-If you want database persistence, set `DATABASE_URL` to a PostgreSQL connection string, add and
-generate a Prisma client for `prisma/schema.prisma` for the deployed image, and run the equivalent
-migration. Without a generated client the server logs a warning and keeps running in memory.
-Persistence failures never block a live hand.
+The game server runs in memory unless `DATABASE_URL` is set and a Prisma client has been generated.
+For local database development:
+
+```bash
+pnpm db:generate   # generate @prisma/client for prisma/schema.prisma
+DATABASE_URL=postgresql://user:pass@localhost:5432/majung pnpm db:migrate
+DATABASE_URL=postgresql://user:pass@localhost:5432/majung pnpm dev:server
+```
+
+The Docker image generates the Prisma client at build time and applies pending migrations on start
+when `DATABASE_URL` is non-empty. Persistence writes are fire-and-forget with logged failures, so a
+database outage never blocks a live hand. Without a generated client or database the server logs a
+warning and keeps running in memory.
 
 ## Docker
 
-The Docker configuration is in `infra/docker` and was authored but not run in the original
-development environment (no Docker daemon or PostgreSQL there). Review it before relying on it in
+The Docker configuration is in `infra/docker`. The images were authored but not built in the
+original development environment (no Docker daemon there); the Prisma migration and persistence path
+was verified separately against a Postgres wire-compatible server. Review before relying on it in
 production.
 
 ```bash
@@ -83,13 +93,18 @@ docker compose -f infra/docker/docker-compose.yml up --build
 #   GAME_DOMAIN=game.example.com
 ```
 
+- Copy `infra/docker/.env.example` to `infra/docker/.env` and edit it for a deployed host.
 - The web image bakes `NEXT_PUBLIC_GAME_SERVER_URL` at build time, so rebuild after changing it.
 - Caddy terminates TLS: `WEB_DOMAIN` proxies to `web:3000`, `GAME_DOMAIN` proxies to
   `game-server:2567` (HTTP and WebSocket). Point both hostnames at the host and let Caddy obtain
   certificates.
+- PostgreSQL is enabled by default in Compose. The game-server container runs
+  `prisma migrate deploy` before starting when `DATABASE_URL` is set. Set `DATABASE_URL=` (empty) to
+  run in memory only.
+- The web, game-server and database services have health checks; Caddy waits for the app services to
+  become healthy.
 - Rooms live in game-server memory on one instance. Run a single game-server instance (do not
   load-balance rooms across replicas) unless you add a shared presence/driver.
-- PostgreSQL is optional at runtime; it is required only when Prisma persistence is enabled.
 
 ## PWA and assets
 

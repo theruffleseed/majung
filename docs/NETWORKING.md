@@ -111,4 +111,4 @@ cannot reach game logic.
 | `HOST` | `0.0.0.0` | Bind address |
 | `WEB_APP_URL` | – | Public web URL for invite redirects |
 | `NEXT_PUBLIC_GAME_SERVER_URL` | `http://localhost:2567` (web build) | Server URL the browser connects to |
-| `DATABASE_URL` | – | Enables Prisma persistence when the client is generated |
+| `DATABASE_URL` | – | Enables Prisma persistence when the client is generated; the Docker image runs `prisma migrate deploy` on start when set |
