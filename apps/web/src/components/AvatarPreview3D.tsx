@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
@@ -13,20 +13,77 @@ import { AvatarPreview } from "./AvatarPreview";
 export interface AvatarPreview3DProps {
   avatar: AvatarConfig;
   clip?: AvatarClipId;
+  /** Fired once the scene has something visible (or a fallback is shown). */
+  onReady?: () => void;
+}
+
+class PreviewErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode; onError: (message: string) => void },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: unknown): void {
+    console.warn("[avatar] 3D preview failed:", error);
+    this.props.onError("The 3D preview hit an error on this device.");
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function FallbackPreview({
+  avatar,
+  message,
+  onRetry,
+}: {
+  avatar: AvatarConfig;
+  message?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#e8e1d1] p-3 text-center">
+      <AvatarPreview avatar={avatar} height={210} />
+      {message ? (
+        <>
+          <p className="max-w-xs text-xs leading-relaxed text-muted">{message}</p>
+          {onRetry ? (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
+              Reload 3D
+            </button>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
 }
 
 /**
  * Live 3D avatar on a neutral studio backdrop. Re-renders immediately as the
  * avatar options change, plays the selected animation clip, and runs the local
  * 18+ soft-body preview only when the player has enabled it in Settings.
+ * Transparent canvas lets LiveAvatarPreview show its thumbnail until the first
+ * model is ready, and WebGL failures fall back to the same visual.
  */
-export function AvatarPreview3D({ avatar, clip = "idle" }: AvatarPreview3DProps) {
+export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPreview3DProps) {
   const settings = useGameStore((state) => state.settings);
   const [webgl, setWebgl] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [contextLost, setContextLost] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     setWebgl(hasWebGL());
-  }, []);
+  }, [retryKey]);
+
+  useEffect(() => {
+    if (webgl === false) onReady?.();
+  }, [webgl, onReady]);
 
   const physics = useMemo(
     () => ({
@@ -45,45 +102,84 @@ export function AvatarPreview3D({ avatar, clip = "idle" }: AvatarPreview3DProps)
     ],
   );
 
+  const handleError = useCallback(
+    (message: string) => {
+      setError(message);
+      onReady?.();
+    },
+    [onReady],
+  );
+
+  const retry = useCallback(() => {
+    setError(null);
+    setContextLost(false);
+    setWebgl(null);
+    setRetryKey((key) => key + 1);
+  }, []);
+
+  if (webgl === null) return null;
+
   if (webgl !== true) {
+    return <FallbackPreview avatar={avatar} />;
+  }
+
+  if (error || contextLost) {
     return (
-      <div className="flex h-full w-full items-center justify-center">
-        <AvatarPreview avatar={avatar} height={webgl === false ? 232 : 220} />
-      </div>
+      <FallbackPreview
+        avatar={avatar}
+        message={contextLost ? "The 3D view paused on this device." : error ?? undefined}
+        onRetry={retry}
+      />
     );
   }
 
   const dpr: number | [number, number] = settings.quality === "low" ? 1 : [1, 2];
+  const fallback = <FallbackPreview avatar={avatar} message="The 3D view could not start on this device." onRetry={retry} />;
 
   return (
     <div className="relative h-full w-full">
-      <Canvas
-        dpr={dpr}
-        camera={{ position: [0, 0.01, 3.3], fov: 32, near: 0.05, far: 20 }}
-        gl={{
-          antialias: true,
-          powerPreference: "high-performance",
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.05,
-        }}
-        style={{ touchAction: "pan-y" }}
-      >
-        <color attach="background" args={["#e8e1d1"]} />
-        <ambientLight intensity={0.34} />
-        <hemisphereLight args={["#fff3dd", "#7f918b", 0.82]} />
-        <directionalLight position={[-2.2, 3.4, 3.2]} intensity={2.0} color="#fff2dd" />
-        <directionalLight position={[2.4, 1.6, 1.8]} intensity={0.62} color="#cfe6e0" />
-        <directionalLight position={[0, 2.2, -3.0]} intensity={0.5} color="#f3dcc4" />
-        <group position={[0, -0.85, 0]}>
-          <Avatar3D
-            avatar={avatar}
-            clip={clip}
-            physics={physics}
-            reducedMotion={settings.reducedMotion}
-            detail={settings.quality}
-          />
-        </group>
-      </Canvas>
+      <PreviewErrorBoundary key={retryKey} fallback={fallback} onError={handleError}>
+        <Canvas
+          dpr={dpr}
+          camera={{ position: [0, 0.01, 3.3], fov: 32, near: 0.05, far: 20 }}
+          gl={{
+            alpha: true,
+            antialias: true,
+            powerPreference: "high-performance",
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.05,
+          }}
+          style={{ touchAction: "pan-y" }}
+          onCreated={({ gl }) => {
+            const canvas = gl.domElement;
+            canvas.addEventListener("webglcontextlost", (event) => {
+              event.preventDefault();
+              setContextLost(true);
+              onReady?.();
+            });
+            canvas.addEventListener("webglcontextrestored", () => {
+              setContextLost(false);
+            });
+          }}
+        >
+          <ambientLight intensity={0.34} />
+          <hemisphereLight args={["#fff3dd", "#7f918b", 0.82]} />
+          <directionalLight position={[-2.2, 3.4, 3.2]} intensity={2.0} color="#fff2dd" />
+          <directionalLight position={[2.4, 1.6, 1.8]} intensity={0.62} color="#cfe6e0" />
+          <directionalLight position={[0, 2.2, -3.0]} intensity={0.5} color="#f3dcc4" />
+          <group position={[0, -0.85, 0]}>
+            <Avatar3D
+              avatar={avatar}
+              clip={clip}
+              physics={physics}
+              reducedMotion={settings.reducedMotion}
+              detail={settings.quality}
+              onReady={onReady}
+              onError={handleError}
+            />
+          </group>
+        </Canvas>
+      </PreviewErrorBoundary>
     </div>
   );
 }

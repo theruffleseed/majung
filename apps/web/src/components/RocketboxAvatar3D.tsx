@@ -5,7 +5,6 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import {
   AvatarAnimator,
-  clipSkeletonFor,
   clipSetUrl,
   loadAvatar,
   loadClipSet,
@@ -113,6 +112,68 @@ function bodyMeshOf(avatar: RocketboxAvatar): THREE.SkinnedMesh | null {
       return materials.some((material) => /body/i.test(material?.name ?? ""));
     }) ?? null
   );
+}
+
+type MaterialMapKey =
+  | "map"
+  | "normalMap"
+  | "roughnessMap"
+  | "metalnessMap"
+  | "aoMap"
+  | "emissiveMap"
+  | "alphaMap";
+
+interface BodyTextureSnapshot {
+  avatar: RocketboxAvatar;
+  entries: Array<{
+    material: THREE.MeshStandardMaterial;
+    maps: Array<[MaterialMapKey, THREE.Texture | null]>;
+  }>;
+}
+
+const BODY_MAP_KEYS: MaterialMapKey[] = [
+  "map",
+  "normalMap",
+  "roughnessMap",
+  "metalnessMap",
+  "aoMap",
+  "emissiveMap",
+  "alphaMap",
+];
+
+/** Frees the hidden main body's textures while the local outfit base body is shown. */
+function disposeMainBodyTextures(avatar: RocketboxAvatar, body: THREE.SkinnedMesh): BodyTextureSnapshot | null {
+  const materials = (Array.isArray(body.material) ? body.material : [body.material]).filter(
+    (material): material is THREE.MeshStandardMaterial => Boolean((material as THREE.MeshStandardMaterial).isMeshStandardMaterial),
+  );
+  if (materials.length === 0) return null;
+  const entries: BodyTextureSnapshot["entries"] = [];
+  for (const material of materials) {
+    const maps: Array<[MaterialMapKey, THREE.Texture | null]> = [];
+    for (const key of BODY_MAP_KEYS) {
+      const texture = (material[key] as THREE.Texture | null | undefined) ?? null;
+      if (texture) {
+        maps.push([key, texture]);
+        texture.dispose();
+        material[key] = null;
+      }
+    }
+    material.needsUpdate = true;
+    entries.push({ material, maps });
+  }
+  return { avatar, entries };
+}
+
+/** Re-uploads the main body textures when the player turns the local outfit layer off. */
+function restoreMainBodyTextures(snapshot: BodyTextureSnapshot): void {
+  for (const { material, maps } of snapshot.entries) {
+    for (const [key, texture] of maps) {
+      if (!texture) continue;
+      material[key] = texture;
+      texture.needsUpdate = true;
+    }
+    material.needsUpdate = true;
+  }
 }
 
 /**
@@ -269,6 +330,8 @@ export function RocketboxAvatar3D({
   reducedMotion = false,
   detail = "medium",
   seed = 0,
+  onReady,
+  onError,
 }: RocketboxAvatar3DProps) {
   const [loaded, setLoaded] = useState<RocketboxAvatar | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
@@ -277,6 +340,7 @@ export function RocketboxAvatar3D({
   const animatorRef = useRef<AvatarAnimator | null>(null);
   const clipsRef = useRef<ClipSet | null>(null);
   const baseRef = useRef<BaseBody | null>(null);
+  const bodyTextureSnapshotRef = useRef<BodyTextureSnapshot | null>(null);
   const appliedClipRef = useRef<string | null>(null);
   const baseClipRef = useRef<string | null>(null);
   const clipRef = useRef<AvatarClipId>(clip);
@@ -314,13 +378,24 @@ export function RocketboxAvatar3D({
     setLoadedKey(null);
     (async () => {
       try {
-        const next = await loadAvatar({ id: modelId, lod, baseUrl: ASSET_BASE }, { signal: controller.signal });
-        if (cancelled) {
-          next.dispose();
-          return;
+        const skeleton = modelId.startsWith("Male") ? "male" : "female";
+        const avatarPromise = (async () => {
+          try {
+            return await loadAvatar({ id: modelId, lod, baseUrl: ASSET_BASE }, { signal: controller.signal });
+          } catch (firstError) {
+            if (cancelled || (firstError as Error)?.name === "AbortError" || lod === "low") throw firstError;
+            console.warn(`[avatar] ${lod} LOD failed for ${modelId}; falling back to mid:`, firstError);
+            return await loadAvatar({ id: modelId, lod: "mid", baseUrl: ASSET_BASE }, { signal: controller.signal });
+          }
+        })();
+        const clipsPromise = loadClipSet(clipSetUrl(skeleton, CLIP_BASE), { signal: controller.signal });
+        const [avatarResult, clipsResult] = await Promise.allSettled([avatarPromise, clipsPromise]);
+        if (avatarResult.status !== "fulfilled" || clipsResult.status !== "fulfilled") {
+          if (avatarResult.status === "fulfilled") avatarResult.value.dispose();
+          throw avatarResult.status === "rejected" ? avatarResult.reason : clipsResult.status === "rejected" ? clipsResult.reason : new Error("Aborted");
         }
-        const skeleton = clipSkeletonFor(next) ?? (modelId.startsWith("Male") ? "male" : "female");
-        const clips = await loadClipSet(clipSetUrl(skeleton, CLIP_BASE), { signal: controller.signal });
+        const next = avatarResult.value;
+        const clips = clipsResult.value;
         if (cancelled) {
           next.dispose();
           return;
@@ -341,6 +416,7 @@ export function RocketboxAvatar3D({
       } catch (error) {
         if (!cancelled && (error as Error)?.name !== "AbortError") {
           console.warn(`[avatar] could not load ${modelId}:`, error);
+          onError?.("The 3D avatar could not load.");
         }
       }
     })();
@@ -352,8 +428,13 @@ export function RocketboxAvatar3D({
       clipsRef.current = null;
       avatarRef.current?.dispose();
       avatarRef.current = null;
+      bodyTextureSnapshotRef.current = null;
     };
   }, [modelId, lod, loadKey]);
+
+  useEffect(() => {
+    if (loaded && loadedKey === loadKey) onReady?.();
+  }, [loaded, loadedKey, loadKey, onReady]);
 
   // Load the real skinned sports-body base plus its clean high-resolution
   // skin maps when the local 18+ outfit/physics layer is on. The selected
@@ -487,19 +568,31 @@ export function RocketboxAvatar3D({
     applyOutfit(activeBase.surface, outfitStyleForCondition(condition), skinHex);
   }, [activeBase, condition, skinHex]);
 
-  // Reveal the prepared base body only after its material is ready, and hide
-  // the clothed main body while the outfit layer is active.
+  // Reveal the prepared base body only after its material is ready, hide the
+  // clothed main body, and free its now-unused high-res body textures so the
+  // preview stays comfortably within mobile WebGL memory budgets.
   useEffect(() => {
     if (!loaded) return;
     const mainBody = bodyMeshOf(loaded);
+    const snapshot = bodyTextureSnapshotRef.current;
+    if (snapshot && snapshot.avatar !== loaded) bodyTextureSnapshotRef.current = null;
     if (!activeBase) {
       if (mainBody) mainBody.visible = true;
+      const current = bodyTextureSnapshotRef.current;
+      if (current) {
+        restoreMainBodyTextures(current);
+        bodyTextureSnapshotRef.current = null;
+      }
       return;
     }
-    if (mainBody) mainBody.visible = false;
+    if (mainBody) {
+      mainBody.visible = false;
+      if (!bodyTextureSnapshotRef.current) {
+        bodyTextureSnapshotRef.current = disposeMainBodyTextures(loaded, mainBody);
+      }
+    }
     activeBase.avatar.scene.visible = true;
     return () => {
-      if (mainBody) mainBody.visible = true;
       activeBase.avatar.scene.visible = false;
     };
   }, [loaded, activeBase]);

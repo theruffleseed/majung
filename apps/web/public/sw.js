@@ -1,5 +1,5 @@
 /* Maju-ng service worker: offline shell for the home, rules and lobby screens. */
-const CACHE = "maju-ng-v1";
+const CACHE = "maju-ng-v2";
 const SHELL = [
   "/",
   "/rules",

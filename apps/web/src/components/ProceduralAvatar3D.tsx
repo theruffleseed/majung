@@ -28,6 +28,10 @@ export interface Avatar3DProps {
   highlight?: boolean;
   /** Geometry tessellation tier. */
   detail?: "low" | "medium" | "high";
+  /** Called once the first frame of the avatar is ready to show. */
+  onReady?: () => void;
+  /** Called when the avatar cannot be drawn at all. */
+  onError?: (message: string) => void;
 }
 
 interface SwayRig {
@@ -73,6 +77,7 @@ export function ProceduralAvatar3D({
   seed = 0,
   highlight = false,
   detail = "medium",
+  onReady,
 }: Avatar3DProps) {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -170,6 +175,10 @@ export function ProceduralAvatar3D({
     left.rotation.set(0, 0, 0);
     right.rotation.set(0, 0, 0);
   }, [chestBaseX, chestBaseY, chestBaseZ, chestBaseScale[0], chestBaseScale[1], chestBaseScale[2], physicsOn, condition, softness, damping]);
+
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
 
   useEffect(() => {
     rig.current = null;

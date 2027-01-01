@@ -29,7 +29,7 @@ and WebSocket upgrades all share one hostname.
   `next build --webpack`; Next falls back to WASM SWC automatically. The LVE memory cap also
   needs `experimental.webpackMemoryOptimizations` and `experimental.cpus: 1` (set in
   `apps/web/next.config.ts`); run the build with
-  `NODE_OPTIONS=--max-old-space-size=1024 NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_GAME_SERVER_URL= ./node_modules/.bin/next build --webpack`.
+  `NODE_OPTIONS=--max-old-space-size=512 NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_GAME_SERVER_URL= ./node_modules/.bin/next build --webpack`.
 - The build must happen with the app's `NEXT_PUBLIC_GAME_SERVER_URL` unset (or set to the public
   origin) before restarting Passenger via `touch tmp/restart.txt`.
 - `public/avatars/rocketbox/` contains the self-hosted realistic avatar GLBs (low and high LOD),
