@@ -106,6 +106,13 @@ docker compose -f infra/docker/docker-compose.yml up --build
 - Rooms live in game-server memory on one instance. Run a single game-server instance (do not
   load-balance rooms across replicas) unless you add a shared presence/driver.
 
+## Single-host deployment
+
+For hosts that expose one Node.js app on one hostname (for example CloudLinux Passenger / cPanel),
+`apps/web/server.mjs` serves the Next.js app and the Colyseus game server on one HTTP port. The
+client defaults to the current browser origin when `NEXT_PUBLIC_GAME_SERVER_URL` is unset. The
+production deployment on cPanel is documented in [`docs/DEPLOYMENT_CPANEL.md`](docs/DEPLOYMENT_CPANEL.md).
+
 ## PWA and assets
 
 - `apps/web/public/manifest.webmanifest` and `apps/web/public/sw.js` provide the installable app
