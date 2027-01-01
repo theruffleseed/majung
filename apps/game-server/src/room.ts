@@ -902,10 +902,6 @@ export class MahjongRoom extends Room {
     }
     const found = this.memberForSession(client.sessionId);
     if (!found) return;
-    if (this.status !== "LOBBY") {
-      this.sendError(client, "NOT_IN_LOBBY", "Profiles can only be changed in the lobby.");
-      return;
-    }
     if (!isRecord(payload)) {
       this.sendError(client, "BAD_REQUEST", "Invalid profile.");
       return;

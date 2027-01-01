@@ -3,6 +3,7 @@ import test from "node:test";
 import type { LobbySeat, LobbyView } from "@maju-ng/shared-types";
 import {
   canHostStart,
+  fanEntries,
   inviteText,
   joinUrl,
   matchWinner,
@@ -115,12 +116,32 @@ test("labels and invite helpers", () => {
   assert.equal(joinUrl("ABC234", "https://play.example/"), "https://play.example/join?code=ABC234");
   assert.deepEqual(
     previewLines({
-      rawFan: 6,
-      paidFan: 6,
-      fanItems: [{ code: "ALL_TRIPLETS", label: "All Triplets", fan: 4 }],
+      rawFan: 14,
+      paidFan: 10,
+      fanItems: [
+        { code: "ALL_TRIPLETS", label: "All Triplets", fan: 4 },
+        { code: "EIGHT_FLOWERS", label: "Eight Flowers", fan: 10 },
+      ],
       bombs: ["EIGHT_FLOWERS"],
     }),
-    ["All Triplets +4", "EIGHT_FLOWERS +10"],
+    ["All Triplets +4", "Eight Flowers +10"],
+  );
+  // Engine-consistent fan items already carry Bomb rows, so they must not appear twice.
+  const entries = fanEntries(
+    [
+      { code: "MOON_GRAB", label: "Moon Grab", fan: 10 },
+      { code: "ALL_TRIPLETS", label: "All Triplets", fan: 4 },
+    ],
+    ["MOON_GRAB"],
+    10,
+  );
+  assert.equal(entries.length, 2);
+  assert.deepEqual(
+    fanEntries([], ["SEVEN_FLOWERS", "MOON_GRAB"], 10),
+    [
+      { code: "SEVEN_FLOWERS", label: "Bomb · SEVEN_FLOWERS", fan: 10 },
+      { code: "MOON_GRAB", label: "Bomb · MOON_GRAB", fan: 10 },
+    ],
   );
 });
 

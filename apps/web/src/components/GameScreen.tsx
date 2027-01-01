@@ -14,6 +14,7 @@ import { HandStrip } from "./HandStrip";
 import { ReactionLayer } from "./ReactionLayer";
 import { ResultPanel } from "./ResultPanel";
 import { Table2D } from "./Table2D";
+import { TableBoundary } from "./TableBoundary";
 
 const Table3D = dynamic(() => import("./Table3D"), {
   ssr: false,
@@ -91,7 +92,9 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
 
       <div className="relative min-h-[190px] flex-1 px-2 pb-1 sm:px-4">
         {use3d ? (
-          <Table3D game={game} lobby={lobby} viewer={viewer} reactions={reactions} />
+          <TableBoundary fallback={<Table2D game={game} lobby={lobby} viewer={viewer} />}>
+            <Table3D game={game} lobby={lobby} viewer={viewer} reactions={reactions} />
+          </TableBoundary>
         ) : (
           <Table2D game={game} lobby={lobby} viewer={viewer} />
         )}

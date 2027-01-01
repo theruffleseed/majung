@@ -119,7 +119,7 @@ function attach(room: Room): void {
   room.reconnection.delay = 300;
   room.reconnection.minDelay = 300;
   room.reconnection.maxDelay = 3000;
-  room.reconnection.maxRetries = 10;
+  room.reconnection.maxRetries = 14;
 
   room.onMessage("welcome", (body: any) => {
     const now = Date.now();
@@ -256,11 +256,29 @@ export async function createRoom(profile: Profile): Promise<string> {
   }
 }
 
+let inFlightEnter: { key: string; promise: Promise<void> } | null = null;
+
 /**
  * Enter a room by code. Uses the saved seat (reconnection token, then playerId +
  * resumeKey) when one exists for this room, otherwise joins as a new guest seat.
+ *
+ * Repeated calls for the same room and profile share one in-flight attempt.
+ * This prevents React StrictMode's double-invoked effects (or a double tap)
+ * from racing two joins for the same seat.
  */
-export async function enterRoom(code: string, profile: Profile): Promise<void> {
+export function enterRoom(code: string, profile: Profile): Promise<void> {
+  const key = `${code}|${profile.name}|${JSON.stringify(profile.avatar)}`;
+  if (inFlightEnter && inFlightEnter.key === key) return inFlightEnter.promise;
+  const promise = doEnterRoom(code, profile);
+  inFlightEnter = { key, promise };
+  const clear = () => {
+    if (inFlightEnter?.promise === promise) inFlightEnter = null;
+  };
+  promise.then(clear, clear);
+  return promise;
+}
+
+async function doEnterRoom(code: string, profile: Profile): Promise<void> {
   const attempt = ++connectAttempt;
   await closeCurrent(true);
   resetRoomState();

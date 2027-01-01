@@ -108,7 +108,7 @@ function WallTiles({ remaining }: { remaining: number }) {
         if (x === 0 || x === 5 || z === 0 || z === 5) cells.push([x, z]);
       }
     }
-    const count = Math.min(40, Math.max(4, Math.ceil(remaining / 2)));
+    const count = Math.min(40, Math.max(0, Math.ceil(remaining / 2)));
     const out: Array<[number, number, number]> = [];
     for (let i = 0; i < count; i++) {
       const cell = cells[i % cells.length];
@@ -133,11 +133,9 @@ function WallTiles({ remaining }: { remaining: number }) {
 function MeldRow({
   melds,
   frame,
-  faceDownConcealed = false,
 }: {
   melds: Meld[];
   frame: { u: Vec2; t: Vec2; angle: number };
-  faceDownConcealed?: boolean;
 }) {
   const placed = useMemo(() => {
     const out: Array<{ tile: TileKind; pos: [number, number, number]; down: boolean }> = [];
@@ -153,13 +151,13 @@ function MeldRow({
         out.push({
           tile: tiles[i],
           pos: [x, TABLE_TOP, z],
-          down: faceDownConcealed && meld.concealed && meld.type === "KONG",
+          down: false,
         });
       }
       cursor += tiles.length * step + meldGap;
     }
     return out;
-  }, [melds, frame, faceDownConcealed]);
+  }, [melds, frame]);
 
   return (
     <group>

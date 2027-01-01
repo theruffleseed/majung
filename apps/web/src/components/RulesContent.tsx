@@ -51,7 +51,7 @@ export function RulesContent() {
       <Section title="Winning and fan">
         <p>
           A winning hand needs at least {r.minimumFan} raw fan. Raw fan is capped when paid at {r.maximumPaidFan} paid fan. Each
-          Bomb adds {r.scoring.bombFan} raw fan and pays separately.
+          Bomb adds {r.scoring.bombFan} raw fan before that cap is applied.
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>All Triplets {r.scoring.allTripletsFan}, All Sequences {r.scoring.allSequencesFan}, Seven Pairs {r.scoring.sevenPairsFan}</li>

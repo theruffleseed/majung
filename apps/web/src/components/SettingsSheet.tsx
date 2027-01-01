@@ -32,6 +32,7 @@ function Check({ checked, onChange, label }: { checked: boolean; onChange: (valu
 export function SettingsSheet() {
   const open = useUiStore((state) => sheetOpen(state.sheet, "settings"));
   const closeSheet = useUiStore((state) => state.closeSheet);
+  const openSheet = useUiStore((state) => state.openSheet);
   const settings = useGameStore((state) => state.settings);
   const updateSetting = useGameStore((state) => state.updateSetting);
   const [webgl, setWebgl] = useState<boolean | null>(null);
@@ -109,12 +110,12 @@ export function SettingsSheet() {
         ) : (
           <div className="mt-3">
             <Check
-              checked={settings.adultPhysics && !settings.reducedMotion}
+              checked={settings.adultPhysics}
               onChange={(value) => updateSetting("adultPhysics", value)}
               label="Use soft-body motion on my avatar"
             />
             {settings.reducedMotion ? (
-              <p className="text-sm text-muted">Reduce motion is on, so the physics layer stays off.</p>
+              <p className="text-sm text-muted">Reduce motion is on, so the physics layer stays still.</p>
             ) : null}
             {settings.adultPhysics && !settings.reducedMotion ? (
               <div className="mt-2 space-y-3">
@@ -172,6 +173,16 @@ export function SettingsSheet() {
             </button>
           </div>
         )}
+      </section>
+
+      <section className="mt-8 border-t border-line pt-5">
+        <h3 className="text-sm font-semibold text-muted">Rules</h3>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Tiles, claims, Fei, fan and payments for the current ruleset.
+        </p>
+        <button type="button" className="btn btn-secondary btn-sm mt-2" onClick={() => openSheet("rules")}>
+          How to play
+        </button>
       </section>
     </Sheet>
   );

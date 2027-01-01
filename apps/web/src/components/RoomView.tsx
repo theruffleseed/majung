@@ -7,6 +7,7 @@ import { playSound } from "@/lib/sound";
 import { loadSession } from "@/lib/storage";
 import { useGameStore } from "@/lib/store";
 import { useUiStore } from "@/lib/uiStore";
+import { AvatarSheet } from "./AvatarSheet";
 import { ChatPanel } from "./ChatPanel";
 import { GameScreen } from "./GameScreen";
 import { Lobby } from "./Lobby";
@@ -72,14 +73,17 @@ export function RoomView({ code: codeProp }: { code: string }) {
     setFailure(null);
   }, [code]);
 
-  // Close the socket when the player navigates away from the room page. In a
-  // running match the saved seat is kept so they can rejoin later.
-  useEffect(
-    () => () => {
-      if (isInRoom(code)) void leaveRoom();
-    },
-    [code],
-  );
+  // Close the socket when the player leaves the room page. A zero-delay guard
+  // avoids leaving during React StrictMode's mount/cleanup/mount probe in dev;
+  // the timer is cancelled if the component remounts straight away. In a running
+  // match the saved seat is kept so the player can rejoin later.
+  useEffect(() => {
+    return () => {
+      window.setTimeout(() => {
+        if (isInRoom(code)) void leaveRoom();
+      }, 0);
+    };
+  }, [code]);
 
   // Sound cues for incoming chat and reactions.
   const chatCount = chats.length;
@@ -222,6 +226,7 @@ export function RoomView({ code: codeProp }: { code: string }) {
       ) : null}
 
       <ChatPanel />
+      <AvatarSheet />
     </div>
   );
 }

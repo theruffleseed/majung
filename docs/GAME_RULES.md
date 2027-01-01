@@ -72,8 +72,8 @@ claimant draws a replacement from the tail. A player who can win may always choo
   Fei (default max two Fei per exposed Pong). Fei may not Pong a tile type the player
   already has exposed as a Pong (KL app rule).
 - **Kong** uses natural tiles only — Fei never forms a Kong:
-  - Concealed Kong: four matching tiles in hand, declared on your turn. All opponents
-    each pay 4× stake.
+  - Concealed Kong: four matching tiles in hand, declared on your turn. The Kong is
+    announced and its tile kind is shown on the table. All opponents each pay 4× stake.
   - Added Kong: add the fourth tile to your own exposed natural Pong. All opponents each
     pay 2× stake. Another player may rob an added Kong to win (+1 fan).
   - Claimed Kong: three matching tiles in hand plus the discarded fourth tile. The

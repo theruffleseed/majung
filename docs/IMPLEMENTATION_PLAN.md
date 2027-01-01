@@ -66,3 +66,12 @@ Phases are ordered so each one leaves a testable artefact. Status is updated as 
 - [ ] Container build verified (Docker is not available in the development environment; configs
       were reviewed but not executed).
 - [ ] Live Prisma migration verified against PostgreSQL (no database is available locally).
+
+## Phase 7 — Browser playtest and polish
+
+- [x] Code-review fixes: in-lobby avatar sheet, StrictMode-safe room cleanup, shared in-flight
+      join, fan deduplication, scrollable result panel, 3D error boundary, consistent concealed
+      Kong display, mid-match profile updates, Rules from Settings.
+- [x] Browserless render smoke tests (5) and live-server connection test (1) for the web client.
+- [ ] Manual browser click-through on phone and desktop viewports (real Chromium was unavailable
+      in the build environment; checklist in TESTING.md).

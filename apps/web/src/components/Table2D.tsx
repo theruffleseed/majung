@@ -129,7 +129,7 @@ function PublicZone({
               </span>
               <span className="flex flex-wrap gap-[2px]">
                 {meld.tiles.map((tile, index) => (
-                  <TileWrap key={index} tile={tile} height={tileHeight - 4} faceDown={meld.concealed && meld.type === "KONG"} />
+                  <TileWrap key={index} tile={tile} height={tileHeight - 4} />
                 ))}
               </span>
             </div>

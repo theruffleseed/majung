@@ -33,7 +33,7 @@ pnpm --filter @maju-ng/ui test
 # server integration with real Colyseus SDK clients (12) and persistence (6)
 pnpm --filter @maju-ng/game-server test
 
-# web pure helpers: text, storage, sway drive (9 tests)
+# web helpers, render smoke tests and live connection test (15 tests)
 pnpm --filter @maju-ng/web test
 ```
 
@@ -87,9 +87,19 @@ Boots a real `Server` + `WebSocketTransport` on an ephemeral port and drives it 
 - `@maju-ng/shared-types`: name/chat sanitisation, room/timeout normalisation.
 - `@maju-ng/avatar-system`: avatar normalisation, palette lookup, presets.
 - `@maju-ng/ui`: tile label helpers.
-- `@maju-ng/web` (`apps/web/tests/helpers.test.ts`): relative seat mapping, match winner/ties,
-  host start checks, labels and invite text, room-code input and timer clamps, settings defaults
-  and 18+ gating, profile/player-id/session round trips, sway drive frame shape.
+- `@maju-ng/web`:
+  - `tests/helpers.test.ts`: relative seat mapping, match winner/ties, host start checks, labels
+    and invite text, room-code input and timer clamps, settings defaults and 18+ gating,
+    profile/player-id/session round trips, fan list deduplication, sway drive frame shape.
+  - `tests/render.test.tsx`: server-side render smoke tests for the avatar preview/editor, hand
+    strip, action bar (self turn, claim and robbery choices), 2D table and result panel. These
+    catch render-time crashes and missing labels without needing a browser.
+  - `tests/connection.test.ts`: starts the real game server as a child process and drives the web
+    client's connection layer and Zustand store as host while two SDK clients join as guests:
+    room creation, saved session, profile and settings updates, readiness gating, match start,
+    hidden-hand checks, chat and reactions, a played-out hand using the ActionBar payload shapes,
+    zero-sum scoring, fan row deduplication, next-hand votes, leaving with the session kept, and
+    resuming the seat with a shared concurrent-enter attempt.
 
 ## Manual checklist for the web client
 
@@ -117,6 +127,26 @@ These require a browser and are listed for release verification:
   On normal Linux/macOS/Windows and in the Docker images none of these workarounds are needed.
 - `apps/web/tsconfig.json` sets `allowImportingTsExtensions` so the Node test runner files can
   import `../src/...ts` directly while Next type-checks the same project.
+
+## Phase 7 test notes
+
+- Real Chromium click-through was not possible in the build environment: the cached Playwright
+  Chromium directory contains no `chrome` executable, and Playwright refuses to run on the
+  Android platform without the platform shim. The manual browser checklist above is therefore
+  still the release gate for layout, touch input and WebGL rendering.
+- Fixes made from code review and the new render/connection tests:
+  - Changing avatar from the lobby now opens an in-room sheet instead of navigating away and
+    dropping the host's seat or room.
+  - The room page's unmount cleanup waits one macrotask, so React StrictMode's dev mount probe no
+    longer leaves the room; repeated `enterRoom` calls for the same room/profile share one
+    in-flight attempt so a double effect cannot race two joins for the same seat.
+  - Fan breakdown no longer lists Bomb rows twice (the engine already includes them in
+    `fanItems`); the result panel scrolls inside a capped height on short screens.
+  - The 3D canvas is wrapped in an error boundary that falls back to the 2D table if WebGL or the
+    renderer fails.
+  - Concealed Kong tile kinds are shown consistently on both tables (they are public in the
+    engine's Kong event); profile/avatar updates are allowed during a match so an open avatar
+    sheet does not error after the host starts; Rules is reachable from Settings during play.
 
 ## Known gaps
 

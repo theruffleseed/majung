@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { ClaimOption, ClientGameState, GameSnapshot } from "@maju-ng/shared-types";
+import type { ClaimOption, GameSnapshot, SelfActions } from "@maju-ng/shared-types";
 import { tileName } from "@maju-ng/ui";
 import { sendAction } from "@/lib/connection";
 import { playSound, type SoundKind } from "@/lib/sound";
@@ -75,9 +75,7 @@ function ClaimActions({ option }: { option: ClaimOption }) {
   );
 }
 
-function SelfTurnActions({ game }: { game: ClientGameState }) {
-  const self = game.selfActions;
-  if (!self) return null;
+function SelfTurnActions({ self }: { self: SelfActions }) {
   const hasKongs = self.concealedKongs.length > 0 || self.addedKongs.length > 0;
   if (!self.canWin && !self.canOfferFei && !hasKongs) return null;
 
@@ -176,7 +174,7 @@ export function ActionBar({ snapshot }: { snapshot: GameSnapshot }) {
           <span className="hidden text-sm text-[#d7ded6] sm:inline">
             {self.mustDiscard ? "Your turn — choose an action or discard a tile." : "Your turn."}
           </span>
-          <SelfTurnActions game={game} />
+          <SelfTurnActions self={self} />
         </>
       );
     }

@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 
-export type SheetId = "settings" | "rules" | "chat" | null;
+export type SheetId = "settings" | "rules" | "chat" | "avatar" | null;
 
 /** True when the given sheet is the one currently open. */
 export function sheetOpen(current: SheetId, wanted: Exclude<SheetId, null>): boolean {

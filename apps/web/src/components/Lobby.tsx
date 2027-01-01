@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { SEAT_LABELS } from "@maju-ng/avatar-system";
 import {
@@ -184,12 +183,13 @@ export function Lobby({ room, seat, isHost }: LobbyProps) {
                       </button>
                     ) : null}
                   </form>
-                  <Link
-                    href={`/avatar?next=/room/${room.code}`}
+                  <button
+                    type="button"
                     className="btn btn-ghost-dark btn-sm w-full"
+                    onClick={() => openSheet("avatar")}
                   >
                     Change avatar
-                  </Link>
+                  </button>
                 </div>
               ) : null}
             </article>

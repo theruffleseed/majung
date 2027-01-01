@@ -6,6 +6,7 @@ import type { GameSnapshot, LobbyView, Seat, TileKind } from "@maju-ng/shared-ty
 import { TileFace, tileName } from "@maju-ng/ui";
 import { sendNextHand, sendRematch } from "@/lib/connection";
 import {
+  fanEntries,
   formatScore,
   handSettlements,
   matchWinner,
@@ -46,6 +47,7 @@ export function ResultPanel({ snapshot, lobby, viewer }: ResultPanelProps) {
   const name = (seat: Seat) => lobby?.seats?.[seat]?.name ?? `Seat ${seat + 1}`;
   const isViewerWinner = result.outcome === "WIN" && result.winnerSeat === viewer;
   const settlements = handSettlements(game);
+  const fanLines = result.outcome === "WIN" ? fanEntries(result.fanItems, result.bombs, BOMB_FAN) : [];
   const winner = game.matchComplete ? matchWinner(game.matchScores) : null;
   const winningHand: TileKind[] =
     result.outcome === "WIN"
@@ -66,8 +68,8 @@ export function ResultPanel({ snapshot, lobby, viewer }: ResultPanelProps) {
 
   return (
     <section
-      className="mx-auto w-full max-w-2xl px-2 pb-2 sm:px-4"
-      style={{ paddingBottom: "calc(0.5rem + var(--safe-bottom))" }}
+      className="scroll-quiet mx-auto w-full max-w-2xl flex-none overflow-y-auto px-2 pb-2 sm:px-4"
+      style={{ maxHeight: "55dvh", paddingBottom: "calc(0.5rem + var(--safe-bottom))" }}
       aria-label="Hand result"
     >
       <div className="result-in rounded-2xl border border-line bg-surface p-4 text-ink">
@@ -102,18 +104,12 @@ export function ResultPanel({ snapshot, lobby, viewer }: ResultPanelProps) {
                 Raw {result.rawFan ?? 0} fan · paid cap {lobby?.ruleset.maximumPaidFan ?? MY_3P_KL_V1.maximumPaidFan}
               </span>
             </div>
-            {result.fanItems.length > 0 || result.bombs.length > 0 ? (
+            {fanLines.length > 0 ? (
               <ul className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                {result.fanItems.map((item, index) => (
+                {fanLines.map((item, index) => (
                   <li key={`${item.code}-${index}`} className="flex items-baseline justify-between gap-2 text-[13px]">
                     <span>{item.label}</span>
                     <span className="tabular-nums font-semibold">+{item.fan}</span>
-                  </li>
-                ))}
-                {result.bombs.map((bomb, index) => (
-                  <li key={`bomb-${index}`} className="flex items-baseline justify-between gap-2 text-[13px]">
-                    <span>Bomb · {bomb}</span>
-                    <span className="tabular-nums font-semibold">+{BOMB_FAN}</span>
                   </li>
                 ))}
               </ul>

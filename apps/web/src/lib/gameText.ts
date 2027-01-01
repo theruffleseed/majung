@@ -8,7 +8,8 @@ import type {
   TileKind,
   WinPreview,
 } from "@maju-ng/shared-types";
-import type { RoundResult, Settlement } from "@maju-ng/mahjong-engine";
+import type { FanItem, RoundResult, Settlement } from "@maju-ng/mahjong-engine";
+import { MY_3P_KL_V1 } from "@maju-ng/rulesets";
 import { sortTiles } from "@maju-ng/mahjong-engine";
 import { tileName } from "@maju-ng/ui";
 
@@ -95,11 +96,25 @@ export function sortedHand(state: ClientGameState, viewer: Seat): TileKind[] {
   return sortTiles(own.hand);
 }
 
-export function previewLines(preview: WinPreview | undefined): string[] {
+/**
+ * Fan rows for a win. The engine already includes Bomb entries in `fanItems`;
+ * only add fallback rows for any bomb code that is missing from that list.
+ */
+export function fanEntries(
+  fanItems: FanItem[],
+  bombs: string[],
+  bombFan: number = MY_3P_KL_V1.scoring.bombFan,
+): FanItem[] {
+  const present = new Set(fanItems.map((item) => item.code));
+  const missing = bombs
+    .filter((code) => !present.has(code))
+    .map((code) => ({ code, label: `Bomb · ${code}`, fan: bombFan }));
+  return [...fanItems, ...missing];
+}
+
+export function previewLines(preview: WinPreview | undefined, bombFan = MY_3P_KL_V1.scoring.bombFan): string[] {
   if (!preview) return [];
-  const lines = preview.fanItems.map((item) => `${item.label} +${item.fan}`);
-  for (const bomb of preview.bombs) lines.push(`${bomb} +10`);
-  return lines;
+  return fanEntries(preview.fanItems, preview.bombs, bombFan).map((item) => `${item.label} +${item.fan}`);
 }
 
 export function describeClaim(option: ClaimOption): string {
