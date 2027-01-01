@@ -1,0 +1,99 @@
+// Optional persistence for Maju-ng. The game server runs in memory when
+// DATABASE_URL is unset; setting it enables PrismaPersistence for room,
+// guest, completed hand and final match records.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model RoomRecord {
+  code           String   @id
+  rulesetId      String
+  rulesetVersion String
+  createdAt      DateTime @default(now())
+
+  @@map("rooms")
+}
+
+model GuestSession {
+  playerId    String   @id
+  name        String
+  lastSeenAt  DateTime @default(now())
+  handsPlayed Int      @default(0)
+  handsWon    Int      @default(0)
+
+  @@map("guest_sessions")
+}
+
+model Hand {
+  id             String       @id @default(cuid())
+  roomCode       String
+  rulesetId      String
+  rulesetVersion String
+  seed           String
+  handNumber     Int
+  roundWind      String
+  dealerSeat     Int
+  outcome        String
+  winnerSeat     Int?
+  loserSeat      Int?
+  source         String?
+  rawFan         Int?
+  paidFan        Int?
+  fanItems       Json
+  settlements    Json
+  matchScores    Int[]
+  matchComplete  Boolean
+  finishedAt     DateTime
+  players        HandPlayer[]
+
+  @@index([roomCode])
+  @@map("hands")
+}
+
+model HandPlayer {
+  id       String @id @default(cuid())
+  handId   String
+  seat     Int
+  playerId String
+  name     String
+  hand     Hand   @relation(fields: [handId], references: [id], onDelete: Cascade)
+
+  @@index([handId])
+  @@map("hand_players")
+}
+
+model MatchRecord {
+  id             String        @id @default(cuid())
+  roomCode       String
+  rulesetId      String
+  rulesetVersion String
+  seed           String
+  firstDealerSeat Int
+  matchScores    Int[]
+  winnerSeat     Int?
+  finishedAt     DateTime
+  players        MatchPlayer[]
+
+  @@index([roomCode])
+  @@map("matches")
+}
+
+model MatchPlayer {
+  id         String      @id @default(cuid())
+  matchId    String
+  seat       Int
+  playerId   String
+  name       String
+  finalScore Int
+  handsWon   Int
+  match      MatchRecord @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([matchId])
+  @@map("match_players")
+}

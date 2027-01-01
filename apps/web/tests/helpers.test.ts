@@ -1,0 +1,230 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { LobbySeat, LobbyView } from "@maju-ng/shared-types";
+import {
+  canHostStart,
+  inviteText,
+  joinUrl,
+  matchWinner,
+  previewLines,
+  relativeSeat,
+  windLabel,
+} from "../src/lib/gameText.ts";
+import {
+  clearSession,
+  clampNextHandSeconds,
+  DEFAULT_SETTINGS,
+  loadPlayerId,
+  loadProfile,
+  loadSession,
+  loadSettings,
+  normalizeRoomInput,
+  saveProfile,
+  saveSession,
+  saveSettings,
+} from "../src/lib/storage.ts";
+import { idleSwayDrive } from "../src/lib/swayDrive.ts";
+
+const memory = new Map<string, string>();
+const fakeStorage = {
+  getItem: (key: string) => (memory.has(key) ? memory.get(key)! : null),
+  setItem: (key: string, value: string) => {
+    memory.set(key, String(value));
+  },
+  removeItem: (key: string) => {
+    memory.delete(key);
+  },
+};
+
+function installWindow() {
+  memory.clear();
+  (globalThis as Record<string, unknown>).window = { localStorage: fakeStorage };
+}
+
+function removeWindow() {
+  delete (globalThis as Record<string, unknown>).window;
+}
+
+function seat(seatNumber: 0 | 1 | 2, overrides: Partial<LobbySeat> = {}): LobbySeat {
+  return {
+    seat: seatNumber,
+    playerId: `player_${seatNumber}_0001`,
+    name: `Player ${seatNumber + 1}`,
+    avatar: {
+      body: "average",
+      skin: "tan",
+      hairStyle: "short",
+      hairColor: "jet",
+      topColor: "teal",
+      bottomColor: "charcoal",
+      accentColor: "gold",
+      accessory: "none",
+      hat: "none",
+    },
+    isHost: seatNumber === 0,
+    ready: seatNumber !== 0,
+    connected: true,
+    ...overrides,
+  };
+}
+
+function lobby(seats: Array<LobbySeat | null>): LobbyView {
+  return {
+    code: "ABC234",
+    status: "LOBBY",
+    hostPlayerId: "player_0_0001",
+    seats,
+    ruleset: { id: "my-3p-kl", name: "KL", version: "1.0.0", minimumFan: 5, maximumPaidFan: 10, stake: 1 },
+    settings: { turnSeconds: 25, nextHandSeconds: 12 },
+    createdAt: 0,
+  };
+}
+
+test("relative seats: next player sits on the right, previous on the left", () => {
+  assert.equal(relativeSeat(0, 0), 0);
+  assert.equal(relativeSeat(0, 1), 1);
+  assert.equal(relativeSeat(0, 2), 2);
+  assert.equal(relativeSeat(1, 0), 2);
+  assert.equal(relativeSeat(1, 2), 1);
+  assert.equal(relativeSeat(2, 0), 1);
+});
+
+test("matchWinner finds the top score and flags ties", () => {
+  assert.deepEqual(matchWinner([12, 4, -16]), { seat: 0, tied: false });
+  assert.deepEqual(matchWinner([-5, 18, 2]), { seat: 1, tied: false });
+  assert.deepEqual(matchWinner([7, 7, -14]), { seat: 0, tied: true });
+  assert.deepEqual(matchWinner([0, 0, 0]), { seat: 0, tied: true });
+});
+
+test("canHostStart needs three connected, ready players", () => {
+  assert.equal(canHostStart(null).ok, false);
+  assert.equal(canHostStart(lobby([seat(0), seat(1), null])).reason, "Waiting for 1 more player");
+  assert.equal(canHostStart(lobby([seat(0), null, null])).reason, "Waiting for 2 more players");
+  assert.equal(canHostStart(lobby([seat(0), seat(1), seat(2)])).ok, true);
+  const notReady = lobby([seat(0), seat(1, { ready: false }), seat(2)]);
+  assert.equal(canHostStart(notReady).ok, false);
+  assert.match(canHostStart(notReady).reason, /Player 2/);
+  const offline = lobby([seat(0), seat(1), seat(2, { connected: false })]);
+  assert.equal(canHostStart(offline).reason, "Waiting for a player to reconnect");
+});
+
+test("labels and invite helpers", () => {
+  assert.equal(windLabel("E"), "East");
+  assert.equal(windLabel("N"), "North");
+  assert.equal(inviteText("ABC234", "https://play.example/join?code=ABC234"), "Join my Maju-ng mahjong table. Room code ABC234. https://play.example/join?code=ABC234");
+  assert.equal(joinUrl("ABC234", "https://play.example/"), "https://play.example/join?code=ABC234");
+  assert.deepEqual(
+    previewLines({
+      rawFan: 6,
+      paidFan: 6,
+      fanItems: [{ code: "ALL_TRIPLETS", label: "All Triplets", fan: 4 }],
+      bombs: ["EIGHT_FLOWERS"],
+    }),
+    ["All Triplets +4", "EIGHT_FLOWERS +10"],
+  );
+});
+
+test("storage: room code input and next-hand clamp", () => {
+  assert.equal(normalizeRoomInput("ab-c2 34"), "ABC234");
+  assert.equal(normalizeRoomInput("toolongcode"), "TOOLON");
+  assert.equal(clampNextHandSeconds("999"), 120);
+  assert.equal(clampNextHandSeconds("1"), 5);
+  assert.equal(clampNextHandSeconds("abc"), 12);
+  assert.equal(clampNextHandSeconds(17.6), 18);
+});
+
+test("storage: settings default safely and adult physics needs confirmation", () => {
+  installWindow();
+  try {
+    const defaults = loadSettings();
+    assert.deepEqual(defaults, DEFAULT_SETTINGS);
+    assert.equal(defaults.adultPhysics, false);
+
+    saveSettings({ ...DEFAULT_SETTINGS, adultConfirmed: false, adultPhysics: true, physicsSoftness: 9, physicsDamping: 0 });
+    const gated = loadSettings();
+    assert.equal(gated.adultConfirmed, false);
+    assert.equal(gated.adultPhysics, false);
+    assert.equal(gated.physicsSoftness, 2);
+    assert.equal(gated.physicsDamping, 0.25);
+
+    saveSettings({ ...DEFAULT_SETTINGS, adultConfirmed: true, adultPhysics: true, physicsCondition: "sports" });
+    const confirmed = loadSettings();
+    assert.equal(confirmed.adultPhysics, true);
+    assert.equal(confirmed.physicsCondition, "sports");
+
+    // Unknown values fall back to defaults rather than being trusted.
+    memory.set("majung.settings.v1", JSON.stringify({ tableMode: "vr", quality: "ultra", physicsCondition: "x", adultConfirmed: "yes", adultPhysics: true }));
+    const sanitized = loadSettings();
+    assert.equal(sanitized.tableMode, "3d");
+    assert.equal(sanitized.quality, "medium");
+    assert.equal(sanitized.physicsCondition, "none");
+    assert.equal(sanitized.adultConfirmed, false);
+    assert.equal(sanitized.adultPhysics, false);
+  } finally {
+    removeWindow();
+  }
+});
+
+test("storage: profile, player id and session round trips", () => {
+  installWindow();
+  try {
+    saveProfile({ name: "  Ali\t bin Abu  ", avatar: { ...seat(0).avatar, body: "giant", hat: "cap" } });
+    const profile = loadProfile();
+    assert.equal(profile.name, "Ali bin Abu");
+    assert.equal(profile.avatar.body, "average");
+    assert.equal(profile.avatar.hat, "cap");
+
+    const id = loadPlayerId();
+    assert.match(id, /^[A-Za-z0-9_-]{8,64}$/);
+    assert.equal(loadPlayerId(), id);
+
+    saveSession({
+      roomCode: "ABC234",
+      playerId: id,
+      resumeKey: "0123456789abcdef0123456789abcdef",
+      reconnectionToken: "abc:token",
+      name: "Ali",
+      avatar: profile.avatar,
+      savedAt: 123,
+    });
+    const session = loadSession("ABC234");
+    assert.ok(session);
+    assert.equal(session?.reconnectionToken, "abc:token");
+    assert.equal(session?.name, "Ali");
+    assert.equal(loadSession("ZZZZZZ"), null);
+
+    saveSession({
+      roomCode: "SHORT1",
+      playerId: id,
+      resumeKey: "tiny",
+      name: "Ali",
+      avatar: profile.avatar,
+      savedAt: 1,
+    });
+    assert.equal(loadSession("SHORT1"), null);
+
+    clearSession("ABC234");
+    assert.equal(loadSession("ABC234"), null);
+  } finally {
+    removeWindow();
+  }
+});
+
+test("storage: without window nothing throws", () => {
+  removeWindow();
+  assert.equal(loadSession("ABC234"), null);
+  assert.equal(loadProfile().avatar.body, "average");
+  assert.equal(loadSettings().sound, true);
+});
+
+test("idle sway drive produces a looping nine-value frame list", () => {
+  const drive = idleSwayDrive(24, 30);
+  assert.equal(drive.length, 24);
+  for (const frame of drive) {
+    assert.equal(frame.length, 9);
+    assert.ok(frame.every((value) => Number.isFinite(value)));
+  }
+  // Breathing/sway must actually move the thorax relative to standing still.
+  const magnitude = Math.hypot(...drive[6]);
+  assert.ok(magnitude > 0.0001);
+});

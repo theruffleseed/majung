@@ -1,0 +1,127 @@
+# Testing
+
+## How to run
+
+Workspace scripts (from the repository root):
+
+```bash
+pnpm test          # every package's test script
+pnpm typecheck     # tsc --noEmit in every package
+```
+
+The packages use Node's built-in test runner with `tsx`:
+
+```bash
+# engine (33 tests)
+pnpm --filter @maju-ng/mahjong-engine test
+
+# ruleset invariants (6 tests)
+pnpm --filter @maju-ng/rulesets test
+
+# NatuPy parity and safety (49 tests)
+pnpm --filter @maju-ng/avatar-physics test
+
+# avatar presets (4 tests)
+pnpm --filter @maju-ng/avatar-system test
+
+# shared protocol helpers (4 tests)
+pnpm --filter @maju-ng/shared-types test
+
+# tile helpers (4 tests)
+pnpm --filter @maju-ng/ui test
+
+# server integration with real Colyseus SDK clients (12) and persistence (6)
+pnpm --filter @maju-ng/game-server test
+
+# web pure helpers: text, storage, sway drive (9 tests)
+pnpm --filter @maju-ng/web test
+```
+
+All packages use Node's built-in test runner with `tsx`. Vitest is not used for these packages.
+On the development machine (Android aarch64 under PRoot, Node 26) Vitest fails at startup because
+the native `@rolldown/binding-android-arm64` / `@rollup/rollup-android-arm64` binaries are
+unavailable; `node --import tsx --test` runs without native bindings.
+
+## What is covered
+
+### Engine (`packages/mahjong-engine/tests`)
+
+- `core.test.ts`: tile inventory (84 tiles), seeded shuffle determinism, hand decomposition,
+  special hands, fan evaluation, Fei rules, bombs, minimum fan and paid cap, settlement maths,
+  dangerous bomb discard, robberies, claim tie-breaking.
+- `game-flow.test.ts`: full-match simulation with a deterministic policy, `replayGame` producing
+  an identical `stateHash`, dealer rotation and match completion, hidden-information checks on
+  `toClientState` (no other hands, no wall, no seed, sanitised draw events).
+
+### Avatar physics (`packages/avatar-physics/tests/parity.test.ts`)
+
+- 36 coefficient tables (9 volumes × 4 conditions) against NatuPy's Python golden fixtures,
+  sampled every 20 frames over 160 steps, tolerance `1e-6` mm.
+- Adult confirmation guard, volume/condition validation and aliases, standing-still rest,
+  left/right mirror symmetry, reset repeatability, bounded response to violent input, tuning
+  limits, monotonic sway response to softness/damping, jump-free tuning, and `driveFromPoses`
+  rest/loop/validation cases.
+
+### Server (`apps/game-server/tests/server.test.ts`)
+
+Boots a real `Server` + `WebSocketTransport` on an ephemeral port and drives it with
+`@colyseus/sdk` clients:
+
+- room code format, HTTP `/health` and `/rooms/:code`
+- bad join payload, three seats, fourth player rejected
+- host-only settings, ready checks, profile sanitisation
+- match start, private snapshots (other hands absent, no seed/wall internals)
+- out-of-turn rejection with request id
+- full hand played to settlement by three bots, persisted hand record, zero-sum scores,
+  no seed leakage in any snapshot
+- unanimous next-hand start
+- quick/text chat sanitisation and reactions, invalid payloads rejected
+- transparent socket drop and SDK auto-reconnect
+- resume by `playerId` + `resumeKey` (wrong key rejected, connected seat protected with
+  `SEAT_IN_USE`, offline seat taken over)
+
+### Shared packages
+
+- `@maju-ng/rulesets`: default ruleset validity, tile set/limits/payments, decision flags,
+  broken-ruleset validation, deterministic hash, lookup errors.
+- `@maju-ng/shared-types`: name/chat sanitisation, room/timeout normalisation.
+- `@maju-ng/avatar-system`: avatar normalisation, palette lookup, presets.
+- `@maju-ng/ui`: tile label helpers.
+- `@maju-ng/web` (`apps/web/tests/helpers.test.ts`): relative seat mapping, match winner/ties,
+  host start checks, labels and invite text, room-code input and timer clamps, settings defaults
+  and 18+ gating, profile/player-id/session round trips, sway drive frame shape.
+
+## Manual checklist for the web client
+
+These require a browser and are listed for release verification:
+
+1. Create a room on a phone-sized viewport; confirm the code and invite link copy correctly.
+2. Join from two more browser profiles via `/join?code=...`; verify seats, avatars, ready states.
+3. Play a hand on the 3D table; check claim buttons appear only when legal, timer counts down,
+   and the result screen matches the server snapshot.
+4. Force 2D mode and repeat a hand (no WebGL).
+5. Drop the network on one seat; verify reconnect banner, automatic resume, and takeover after
+   reload.
+6. Enable adult physics in Settings only after confirming 18+; verify it is off by default and
+   does not load `/physics/*.json` while disabled.
+7. Install as a PWA and open the home screen offline.
+
+## Build verification
+
+- Workspace typecheck (`pnpm -r typecheck`) and every package test pass.
+- The production Next.js build succeeds with `next build --webpack` in this environment. Standard
+  `next build` uses Turbopack, which requires native `@next/swc` bindings that are not published
+  for android/arm64; Next falls back to WASM SWC. On Android PRoot the webpack build also needs
+  environment overrides so the android native `lightningcss` and Tailwind oxide binaries can be
+  loaded from an accessible path (`MAJUNG_LIGHTNINGCSS_NATIVE` and `NAPI_RS_NATIVE_LIBRARY_PATH`).
+  On normal Linux/macOS/Windows and in the Docker images none of these workarounds are needed.
+- `apps/web/tsconfig.json` sets `allowImportingTsExtensions` so the Node test runner files can
+  import `../src/...ts` directly while Next type-checks the same project.
+
+## Known gaps
+
+- Server timers (auto-discard, claim timeout, next-hand delay) are covered by code review but not
+  by a timed integration test, because the minimum turn setting is 10 seconds and tests keep a
+  short timeout. A future test can inject a faster clock.
+- No browser end-to-end suite (Playwright) is configured in this environment.
+- Docker images and Prisma migrations were not executed locally (no Docker or PostgreSQL here).

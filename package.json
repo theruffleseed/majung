@@ -1,0 +1,20 @@
+{
+  "name": "maju-ng",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:web": "pnpm --filter @maju-ng/web dev",
+    "dev:server": "pnpm --filter @maju-ng/game-server dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint"
+  },
+  "devDependencies": {
+    "tsx": "4.23.18",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

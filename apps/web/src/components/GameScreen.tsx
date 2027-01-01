@@ -1,0 +1,123 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { GameSnapshot, LobbyView, Seat } from "@maju-ng/shared-types";
+import { sendAction } from "@/lib/connection";
+import { sortedHand, tableStatusLine } from "@/lib/gameText";
+import { playSound } from "@/lib/sound";
+import { useGameStore } from "@/lib/store";
+import { useServerNow } from "@/lib/useNow";
+import { hasWebGL } from "@/lib/webgl";
+import { ActionBar } from "./ActionBar";
+import { HandStrip } from "./HandStrip";
+import { ReactionLayer } from "./ReactionLayer";
+import { ResultPanel } from "./ResultPanel";
+import { Table2D } from "./Table2D";
+
+const Table3D = dynamic(() => import("./Table3D"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full w-full items-center justify-center rounded-2xl border border-[#2e443f] bg-[#16443e] text-sm text-[#9fb2aa]">
+      Loading table...
+    </div>
+  ),
+});
+
+export interface GameScreenProps {
+  snapshot: GameSnapshot;
+  lobby: LobbyView | null;
+  seat: Seat;
+}
+
+export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
+  const game = snapshot.game;
+  const viewer = seat;
+  const settings = useGameStore((state) => state.settings);
+  const reactions = useGameStore((state) => state.reactions);
+  const now = useServerNow(250);
+  const [webgl, setWebgl] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    setWebgl(hasWebGL());
+  }, []);
+
+  const use3d = settings.tableMode === "3d" && webgl !== false;
+  const showResult = game.phase === "ROUND_COMPLETED" && Boolean(game.result);
+
+  const own = game.players[viewer];
+  const ownHand = useMemo(() => sortedHand(game, viewer), [game, viewer]);
+  const selfActions = snapshot.choices.selfActions;
+  const canDiscard =
+    game.phase === "AWAITING_DISCARD" &&
+    game.turnSeat === viewer &&
+    Boolean(selfActions) &&
+    (selfActions?.mustDiscard ?? true);
+  const forbidden = selfActions?.forbiddenDiscards ?? [];
+
+  const statusLine = tableStatusLine(snapshot, lobby, viewer, now);
+  const showDiscardHint = canDiscard && ownHand.length > 0;
+  const metaLine = showDiscardHint ? "Tap a tile twice to discard" : `Wall ${game.wallRemaining}`;
+
+  // Short audio cues for turn start and hand results.
+  const turnKey = `${game.handNumber}:${game.phase}:${game.turnSeat}`;
+  const previousTurnKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (previousTurnKey.current !== null && previousTurnKey.current !== turnKey) {
+      if (game.phase === "AWAITING_DISCARD" && game.turnSeat === viewer) playSound("turn");
+    }
+    previousTurnKey.current = turnKey;
+  }, [turnKey, game.phase, game.turnSeat, viewer]);
+
+  const resultKey = game.phase === "ROUND_COMPLETED" && game.result ? `${game.handNumber}:${game.result.outcome}` : null;
+  const previousResultKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (resultKey && previousResultKey.current !== resultKey && game.result) {
+      if (game.result.outcome === "WIN") {
+        playSound(game.result.winnerSeat === viewer ? "win" : "lose");
+      }
+    }
+    previousResultKey.current = resultKey;
+  }, [resultKey, game.result, viewer]);
+
+  const dead = own && "connected" in own && own.connected === false;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center justify-between gap-3 px-4 pb-1 text-[13px] leading-tight text-[#d7ded6]">
+        <span className="min-w-0 truncate">{statusLine}</span>
+        <span className="flex-none text-[#9fb2aa]">{metaLine}</span>
+      </div>
+
+      <div className="relative min-h-[190px] flex-1 px-2 pb-1 sm:px-4">
+        {use3d ? (
+          <Table3D game={game} lobby={lobby} viewer={viewer} reactions={reactions} />
+        ) : (
+          <Table2D game={game} lobby={lobby} viewer={viewer} />
+        )}
+        <ReactionLayer reactions={reactions} viewer={viewer} />
+        {settings.reducedMotion ? null : null}
+      </div>
+
+      {showResult && game.result ? (
+        <ResultPanel snapshot={snapshot} lobby={lobby} viewer={viewer} />
+      ) : (
+        <>
+          <ActionBar snapshot={snapshot} />
+          {dead ? (
+            <p className="px-4 pb-3 text-center text-sm text-[#e6a29b]">
+              You are marked offline. Reconnecting will restore your hand.
+            </p>
+          ) : (
+            <HandStrip
+              tiles={ownHand}
+              canDiscard={canDiscard}
+              forbidden={forbidden}
+              onDiscard={(tile) => sendAction({ type: "DISCARD", tile })}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}

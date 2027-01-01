@@ -1,0 +1,68 @@
+# Implementation plan
+
+Phases are ordered so each one leaves a testable artefact. Status is updated as work lands.
+
+## Phase 0 — Foundations and decisions
+
+- [x] Private repository, pnpm workspace, shared TypeScript config, gitignore.
+- [x] Ruleset research and `MY_3P_KL_V1` with decision register D-01..D-14.
+- [x] `docs/GAME_RULES.md`, `RULESET_DECISIONS.md`, `ARCHITECTURE.md`, `NETWORKING.md`,
+      `AVATAR_SYSTEM.md`, `PRODUCT.md`, `TESTING.md`, `IMPLEMENTATION_PLAN.md`.
+- [x] deslop-ui skill vendored in `.agents/skills/deslop-ui` and applied to all UI work.
+
+## Phase 1 — Engine
+
+- [x] Tile model, 84-tile inventory, seeded RNG/shuffle.
+- [x] Hand decomposition, special hands (Seven Pairs, Thirteen Orphans, Seven Flowers,
+      Eight Flowers, Seven Robs One), No Flower Win.
+- [x] Fan evaluation, Bombs, minimum/cap, settlements, dangerous bomb discard.
+- [x] Claims (win/pong/kong/chow), Fei use and raising, robbery window, Kongs and payments.
+- [x] Game flow, dealer rotation, next hand, replay, state hash, client view sanitisation.
+- [x] 33 engine tests (`node:test` + `tsx`).
+
+## Phase 2 — Shared contracts and avatars
+
+- [x] `@maju-ng/shared-types`: lobby views, snapshots, client/server messages, validation helpers.
+- [x] `@maju-ng/rulesets`: 6 ruleset tests (`node:test` + `tsx`).
+- [x] `@maju-ng/avatar-system`: presets, palettes, clip metadata, normalisation.
+- [x] `@maju-ng/avatar-physics`: NatuPy TS port, data tables, license/notices, 49 parity tests.
+- [x] `@maju-ng/ui`: tile face SVG primitives.
+
+## Phase 3 — Authoritative server
+
+- [x] Colyseus 0.18 room: codes, guest seats, resume keys, host migration, reconnection and
+      takeover, ready/settings/start, action validation, chat/reactions, rate limits.
+- [x] Server timers: turn auto-play, claim/robbery timeout, next-hand delay, unanimous early start.
+- [x] Per-seat sanitised snapshots; seed/wall/hand isolation verified by tests.
+- [x] HTTP `/health`, `/rooms/:code`, `/invite/:code`.
+- [x] Optional Prisma persistence adapter + `prisma/schema.prisma`.
+- [x] Integration tests with real SDK clients (12 tests) and persistence adapter tests (6 tests).
+
+## Phase 4 — Web client
+
+- [x] Next.js 16 App Router, Tailwind v4, Zustand store, PWA manifest and service worker.
+- [x] Home: name, avatar editor, create room, join by code, invite-link prefill.
+- [x] Lobby: three seats, copy code, WhatsApp invite, ready, host settings, start.
+- [x] 3D table (React Three Fiber): procedural avatars, tiles, melds, discards, turn markers,
+      animations, reactions, sound synthesis.
+- [x] 2D fallback table, quality settings, reconnect banner, resume after reload.
+- [x] Result screen with fan breakdown and settlements; next-hand and rematch flows.
+- [x] Optional 18+ NatuPy physics toggle (local only, lazy-loaded data).
+- [x] Web pure-helper tests (9 tests: text helpers, storage, sway drive).
+
+## Phase 5 — Packaging and operations
+
+- [x] Dockerfiles for web and game server, docker-compose with PostgreSQL and Caddy (authored in
+      `apps/web/Dockerfile`, `apps/game-server/Dockerfile` and `infra/docker/`).
+- [x] Scripts for physics data sync and local dev.
+- [x] README with quick start, environment variables, deployment notes.
+
+## Phase 6 — Verification and release
+
+- [x] Engine, physics, avatar-system, shared-types, UI and server tests pass locally.
+- [x] Typecheck across the workspace.
+- [x] Next.js production build verified with `next build --webpack` on this Android PRoot
+      environment (Turbopack native bindings are unavailable here); see TESTING.md.
+- [ ] Container build verified (Docker is not available in the development environment; configs
+      were reviewed but not executed).
+- [ ] Live Prisma migration verified against PostgreSQL (no database is available locally).

@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+.git
+.next
+**/.next
+out
+dist
+coverage
+*.tsbuildinfo
+.env
+.env.*
+apps/web/public/physics
+docs

@@ -1,0 +1,10 @@
+# Caddy terminates TLS for the web app and the game server.
+# Set WEB_DOMAIN and GAME_DOMAIN in the environment (or compose .env) to real
+# hostnames; Caddy obtains certificates automatically when they resolve here.
+{$WEB_DOMAIN:localhost} {
+	reverse_proxy web:3000
+}
+
+{$GAME_DOMAIN:game.localhost} {
+	reverse_proxy game-server:2567
+}

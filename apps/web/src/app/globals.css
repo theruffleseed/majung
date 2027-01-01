@@ -1,0 +1,242 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f4efe4;
+  --color-surface: #fffdf8;
+  --color-ink: #1c2320;
+  --color-muted: #6a6559;
+  --color-line: #d9d0be;
+  --color-felt: #1f5a52;
+  --color-felt-deep: #16443e;
+  --color-felt-ink: #0f2b27;
+  --color-brass: #c9a227;
+  --color-danger: #b3261e;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border-radius: 0.625rem;
+    border: 1px solid transparent;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .btn:focus-visible,
+  .field:focus-visible,
+  .chip:focus-visible {
+    outline: 2px solid var(--color-felt);
+    outline-offset: 2px;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--color-felt);
+    color: #fffdf8;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-felt-deep);
+  }
+  .btn-secondary {
+    background: transparent;
+    border-color: var(--color-line);
+    color: var(--color-ink);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: rgba(28, 35, 32, 0.06);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--color-ink);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: rgba(28, 35, 32, 0.06);
+  }
+  .btn-sm {
+    min-height: 2.25rem;
+    padding: 0 0.7rem;
+    font-size: 0.8125rem;
+  }
+  .btn-dark {
+    background: #f4efe4;
+    color: #16211e;
+  }
+  .btn-dark:hover:not(:disabled) {
+    background: #e6dfd0;
+  }
+  .btn-outline-dark {
+    background: transparent;
+    border-color: rgba(244, 239, 228, 0.35);
+    color: #f4efe4;
+  }
+  .btn-outline-dark:hover:not(:disabled) {
+    background: rgba(244, 239, 228, 0.12);
+  }
+  .btn-ghost-dark {
+    background: transparent;
+    color: #f4efe4;
+  }
+  .btn-ghost-dark:hover:not(:disabled) {
+    background: rgba(244, 239, 228, 0.12);
+  }
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    padding: 0 0.75rem;
+    font-size: 1rem;
+    color: var(--color-ink);
+  }
+  .field::placeholder {
+    color: #9a9384;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-ink);
+    cursor: pointer;
+    user-select: none;
+  }
+  .chip[aria-pressed="true"],
+  .chip[data-selected="true"] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: #fffdf8;
+  }
+  .panel {
+    border-radius: 1rem;
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+  .swatch {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    box-shadow: 0 0 0 1px rgba(28, 35, 32, 0.18);
+    cursor: pointer;
+    padding: 0;
+    flex: none;
+  }
+  .swatch[aria-pressed="true"] {
+    border-color: var(--color-surface);
+    box-shadow: 0 0 0 2px var(--color-ink);
+  }
+  .swatch:focus-visible {
+    outline: 2px solid var(--color-felt);
+    outline-offset: 3px;
+  }
+}
+
+/* Thin, unobtrusive scrollbars for hand strips and chat lists. */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(28, 35, 32, 0.25) transparent;
+}
+.scroll-quiet::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+.scroll-quiet::-webkit-scrollbar-thumb {
+  background: rgba(28, 35, 32, 0.25);
+  border-radius: 999px;
+}
+.scroll-quiet::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes bubble-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.bubble-pop {
+  animation: bubble-pop 180ms ease-out;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.sheet-in {
+  animation: sheet-in 160ms ease-out;
+}
+
+@keyframes result-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.result-in {
+  animation: result-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble-pop,
+  .sheet-in,
+  .result-in {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

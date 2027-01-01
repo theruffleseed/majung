@@ -1,0 +1,361 @@
+"use client";
+
+import { useEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import type { ClientGameState, LobbyView, ReactionMessage, Seat, TileKind } from "@maju-ng/shared-types";
+import type { Meld } from "@maju-ng/mahjong-engine";
+import type { AvatarClipId } from "@maju-ng/avatar-system";
+import type { AvatarConfig } from "@maju-ng/shared-types";
+import { relativeSeat } from "@/lib/gameText";
+import { useGameStore } from "@/lib/store";
+import { Avatar3D } from "./Avatar3D";
+import { getBackTexture, getFaceTexture } from "@/lib/tileTexture";
+
+const TABLE_RADIUS = 3.18;
+const TABLE_TOP = 0.16;
+const TWO_PI = Math.PI * 2;
+
+export interface Table3DProps {
+  game: ClientGameState;
+  lobby: LobbyView | null;
+  viewer: Seat;
+  reactions: ReactionMessage[];
+}
+
+type Vec2 = [number, number];
+
+/** Local frame for a relative seat: u points outward from the table centre, t is tangent. */
+function seatFrame(rel: number): { u: Vec2; t: Vec2; angle: number } {
+  const angle = (rel * TWO_PI) / 3;
+  return {
+    angle,
+    u: [Math.sin(angle), Math.cos(angle)],
+    t: [Math.cos(angle), -Math.sin(angle)],
+  };
+}
+
+function localToWorld(frame: { u: Vec2; t: Vec2 }, radial: number, tangent: number): [number, number] {
+  return [
+    frame.u[0] * radial + frame.t[0] * tangent,
+    frame.u[1] * radial + frame.t[1] * tangent,
+  ];
+}
+
+function TableTile({
+  kind,
+  position,
+  rotationY = 0,
+  width,
+  depth,
+  faceDown = false,
+  lifted = false,
+}: {
+  kind?: TileKind;
+  position: [number, number, number];
+  rotationY?: number;
+  width: number;
+  depth: number;
+  faceDown?: boolean;
+  lifted?: boolean;
+}) {
+  const texture = faceDown || !kind ? getBackTexture() : getFaceTexture(kind);
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh position={[0, 0.028, 0]}>
+        <boxGeometry args={[width, 0.056, depth]} />
+        <meshStandardMaterial color={faceDown ? "#d9cdb4" : "#e6dcc7"} roughness={0.9} />
+      </mesh>
+      <mesh position={[0, lifted ? 0.075 : 0.058, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[width * 0.95, depth * 0.95]} />
+        <meshStandardMaterial map={texture} roughness={0.82} />
+      </mesh>
+    </group>
+  );
+}
+
+function CameraSetup() {
+  const camera = useThree((state) => state.camera);
+  useEffect(() => {
+    camera.position.set(0, 7.6, 9.4);
+    camera.lookAt(0, 0.35, 0.35);
+    camera.updateProjectionMatrix();
+  }, [camera]);
+  return null;
+}
+
+function TurnRing({ position, color = "#c9a227", reducedMotion }: { position: [number, number]; color?: string; reducedMotion: boolean }) {
+  const mesh = useRef<THREE.Mesh>(null);
+  useFrame((state) => {
+    if (!mesh.current || reducedMotion) return;
+    const pulse = 1 + Math.sin(state.clock.elapsedTime * 3.2) * 0.05;
+    mesh.current.scale.set(pulse, pulse, 1);
+  });
+  return (
+    <mesh ref={mesh} position={[position[0], TABLE_TOP + 0.005, position[1]]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[0.46, 0.56, 36]} />
+      <meshBasicMaterial color={color} transparent opacity={0.9} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+function WallTiles({ remaining }: { remaining: number }) {
+  const positions = useMemo(() => {
+    // Border cells of a 6 x 6 square, stacked in two layers: up to 40 tiles.
+    const cells: Array<[number, number]> = [];
+    for (let z = 0; z < 6; z++) {
+      for (let x = 0; x < 6; x++) {
+        if (x === 0 || x === 5 || z === 0 || z === 5) cells.push([x, z]);
+      }
+    }
+    const count = Math.min(40, Math.max(4, Math.ceil(remaining / 2)));
+    const out: Array<[number, number, number]> = [];
+    for (let i = 0; i < count; i++) {
+      const cell = cells[i % cells.length];
+      const layer = Math.floor(i / cells.length);
+      const step = 0.36;
+      const x = (cell[0] - 2.5) * step;
+      const z = (cell[1] - 2.5) * step;
+      out.push([x, TABLE_TOP + layer * 0.07, z]);
+    }
+    return out;
+  }, [remaining]);
+
+  return (
+    <group>
+      {positions.map((pos, index) => (
+        <TableTile key={index} position={pos} width={0.3} depth={0.4} faceDown />
+      ))}
+    </group>
+  );
+}
+
+function MeldRow({
+  melds,
+  frame,
+  faceDownConcealed = false,
+}: {
+  melds: Meld[];
+  frame: { u: Vec2; t: Vec2; angle: number };
+  faceDownConcealed?: boolean;
+}) {
+  const placed = useMemo(() => {
+    const out: Array<{ tile: TileKind; pos: [number, number, number]; down: boolean }> = [];
+    if (melds.length === 0) return out;
+    const step = 0.33;
+    const meldGap = 0.22;
+    let cursor = -1.28;
+    for (const meld of melds) {
+      const tiles = meld.tiles;
+      for (let i = 0; i < tiles.length; i++) {
+        const tangent = cursor + i * step;
+        const [x, z] = localToWorld(frame, 2.86, tangent);
+        out.push({
+          tile: tiles[i],
+          pos: [x, TABLE_TOP, z],
+          down: faceDownConcealed && meld.concealed && meld.type === "KONG",
+        });
+      }
+      cursor += tiles.length * step + meldGap;
+    }
+    return out;
+  }, [melds, frame, faceDownConcealed]);
+
+  return (
+    <group>
+      {placed.map((item, index) => (
+        <TableTile
+          key={index}
+          kind={item.tile}
+          position={item.pos}
+          rotationY={frame.angle}
+          width={0.31}
+          depth={0.43}
+          faceDown={item.down}
+        />
+      ))}
+    </group>
+  );
+}
+
+function DiscardPile({
+  discards,
+  frame,
+  highlightLast,
+}: {
+  discards: TileKind[];
+  frame: { u: Vec2; t: Vec2; angle: number };
+  highlightLast: boolean;
+}) {
+  return (
+    <group>
+      {discards.map((tile, index) => {
+        const col = index % 8;
+        const row = Math.floor(index / 8);
+        const tangent = (col - 3.5) * 0.45;
+        const radial = 2.18 - row * 0.5;
+        const [x, z] = localToWorld(frame, radial, tangent);
+        return (
+          <TableTile
+            key={index}
+            kind={tile}
+            position={[x, TABLE_TOP, z]}
+            rotationY={frame.angle}
+            width={0.42}
+            depth={0.58}
+            lifted={highlightLast && index === discards.length - 1}
+          />
+        );
+      })}
+    </group>
+  );
+}
+
+function Scene({
+  game,
+  lobby,
+  viewer,
+  reactions,
+}: {
+  game: ClientGameState;
+  lobby: LobbyView | null;
+  viewer: Seat;
+  reactions: ReactionMessage[];
+}) {
+  const settings = useGameStore((state) => state.settings);
+  const profile = useGameStore((state) => state.profile);
+  const reducedMotion = settings.reducedMotion;
+  const physics = useMemo(
+    () => ({
+      enabled: settings.adultConfirmed && settings.adultPhysics && !settings.reducedMotion,
+      condition: settings.physicsCondition,
+      softness: settings.physicsSoftness,
+      damping: settings.physicsDamping,
+    }),
+    [settings.adultConfirmed, settings.adultPhysics, settings.reducedMotion, settings.physicsCondition, settings.physicsSoftness, settings.physicsDamping],
+  );
+
+  const recentReactionBySeat = useMemo(() => {
+    const map = new Map<Seat, number>();
+    const now = Date.now();
+    for (const reaction of reactions) {
+      if (now - reaction.ts < 900) map.set(reaction.seat, reaction.ts);
+    }
+    return map;
+  }, [reactions]);
+
+  const seats: Seat[] = [0, 1, 2];
+  const winnerSeat = game.phase === "ROUND_COMPLETED" && game.result?.outcome === "WIN" ? game.result.winnerSeat : undefined;
+
+  return (
+    <>
+      <CameraSetup />
+      <color attach="background" args={["#12201d"]} />
+      <ambientLight intensity={0.95} />
+      <directionalLight position={[3.5, 9, 5.5]} intensity={1.35} color="#fff4dd" />
+      <directionalLight position={[-5, 4, -4]} intensity={0.4} color="#9ad0c8" />
+
+      {/* Table */}
+      <mesh position={[0, -0.06, 0]}>
+        <cylinderGeometry args={[3.42, 3.42, 0.26, 48]} />
+        <meshStandardMaterial color="#4b382b" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.04, 0]}>
+        <cylinderGeometry args={[TABLE_RADIUS, TABLE_RADIUS, 0.1, 48]} />
+        <meshStandardMaterial color="#1f5a52" roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.092, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[3.02, 3.08, 48]} />
+        <meshBasicMaterial color="#3d8a7e" transparent opacity={0.7} />
+      </mesh>
+
+      <WallTiles remaining={game.wallRemaining} />
+
+      {/* Discards and melds per seat, in relative positions */}
+      {seats.map((seat) => {
+        const rel = relativeSeat(viewer, seat);
+        const frame = seatFrame(rel);
+        const player = game.players[seat];
+        if (!player) return null;
+        return (
+          <group key={seat}>
+            <DiscardPile
+              discards={player.discards}
+              frame={frame}
+              highlightLast={Boolean(game.lastDiscard && game.lastDiscard.seat === seat)}
+            />
+            <MeldRow melds={player.melds} frame={frame} />
+          </group>
+        );
+      })}
+
+      {/* Avatars */}
+      {seats.map((seat) => {
+        const rel = relativeSeat(viewer, seat);
+        const frame = seatFrame(rel);
+        const member = lobby?.seats?.[seat] ?? null;
+        const isViewer = seat === viewer;
+        const avatar: AvatarConfig = member?.avatar ?? (isViewer ? profile.avatar : { ...profile.avatar });
+        const [x, z] = localToWorld(frame, 3.72, isViewer ? 1.35 : 0);
+        const rotationY = isViewer ? -0.72 : frame.angle + Math.PI;
+        const connected = member?.connected ?? true;
+
+        let clip: AvatarClipId = "idle";
+        if (!reducedMotion) {
+          if (reactionBySeatHas(recentReactionBySeat, seat)) clip = "react";
+          else if (game.phase === "ROUND_COMPLETED") {
+            if (winnerSeat === seat) clip = "win";
+            else if (winnerSeat !== undefined) clip = "lose";
+          } else if (game.phase === "AWAITING_DISCARD" && game.turnSeat === seat) {
+            clip = "thinking";
+          }
+        }
+
+        return (
+          <group key={seat}>
+            <group position={[x, 0, z]} rotation={[0, rotationY, 0]} visible={connected}>
+              <Avatar3D
+                avatar={avatar}
+                clip={clip}
+                physics={isViewer ? physics : undefined}
+                reducedMotion={reducedMotion}
+                seed={seat * 1.7}
+              />
+            </group>
+            {(game.phase === "AWAITING_DISCARD" && game.turnSeat === seat && !isViewer) ||
+            winnerSeat === seat ? (
+              <TurnRing
+                position={[x, z]}
+                color={winnerSeat === seat ? "#e6c85a" : "#c9a227"}
+                reducedMotion={reducedMotion}
+              />
+            ) : null}
+          </group>
+        );
+      })}
+    </>
+  );
+}
+
+function reactionBySeatHas(map: Map<Seat, number>, seat: Seat): boolean {
+  return map.has(seat);
+}
+
+export default function Table3D({ game, lobby, viewer, reactions }: Table3DProps) {
+  const settings = useGameStore((state) => state.settings);
+  const dpr: number | [number, number] =
+    settings.quality === "low" ? 1 : settings.quality === "medium" ? [1, 1.5] : [1, 2];
+
+  return (
+    <div className="h-full w-full" aria-label="3D mahjong table">
+      <Canvas
+        dpr={dpr}
+        gl={{ antialias: settings.quality !== "low", powerPreference: "high-performance" }}
+        camera={{ position: [0, 7.6, 9.4], fov: 42, near: 0.1, far: 60 }}
+        style={{ touchAction: "none" }}
+      >
+        <Scene game={game} lobby={lobby} viewer={viewer} reactions={reactions} />
+      </Canvas>
+    </div>
+  );
+}
