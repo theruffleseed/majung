@@ -153,6 +153,11 @@ export function loadSettings(): LocalSettings {
       ? raw.physicsCondition
       : "none";
   const adultConfirmed = raw.adultConfirmed === true;
+  // Earlier builds defaulted both tuning sliders to 1.0; move untouched old
+  // profiles to the livelier defaults while keeping explicit choices.
+  const oldDefaults = raw.physicsSoftness === 1.0 && raw.physicsDamping === 1.0;
+  const softness = oldDefaults ? DEFAULT_SETTINGS.physicsSoftness : raw.physicsSoftness;
+  const damping = oldDefaults ? DEFAULT_SETTINGS.physicsDamping : raw.physicsDamping;
   return {
     tableMode,
     quality,
@@ -162,8 +167,8 @@ export function loadSettings(): LocalSettings {
     // Physics can never be on unless the adult confirmation is also stored.
     adultPhysics: adultConfirmed && raw.adultPhysics === true,
     physicsCondition: condition,
-    physicsSoftness: clamp(raw.physicsSoftness, 1.0, 2.0, DEFAULT_SETTINGS.physicsSoftness),
-    physicsDamping: clamp(raw.physicsDamping, 0.25, 1.0, DEFAULT_SETTINGS.physicsDamping),
+    physicsSoftness: clamp(softness, 1.0, 2.0, DEFAULT_SETTINGS.physicsSoftness),
+    physicsDamping: clamp(damping, 0.25, 1.0, DEFAULT_SETTINGS.physicsDamping),
   };
 }
 

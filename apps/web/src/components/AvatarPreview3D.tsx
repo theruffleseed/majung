@@ -53,13 +53,13 @@ export function AvatarPreview3D({ avatar, clip = "idle" }: AvatarPreview3DProps)
     );
   }
 
-  const dpr: number | [number, number] = settings.quality === "low" ? 1 : settings.quality === "high" ? [1, 2] : [1, 1.7];
+  const dpr: number | [number, number] = settings.quality === "low" ? 1 : [1, 2];
 
   return (
     <div className="relative h-full w-full">
       <Canvas
         dpr={dpr}
-        camera={{ position: [0, 0.02, 3.3], fov: 34, near: 0.05, far: 20 }}
+        camera={{ position: [0, 0.01, 3.3], fov: 32, near: 0.05, far: 20 }}
         gl={{
           antialias: true,
           powerPreference: "high-performance",

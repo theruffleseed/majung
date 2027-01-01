@@ -344,8 +344,7 @@ function reactionBySeatHas(map: Map<Seat, number>, seat: Seat): boolean {
 
 export default function Table3D({ game, lobby, viewer, reactions }: Table3DProps) {
   const settings = useGameStore((state) => state.settings);
-  const dpr: number | [number, number] =
-    settings.quality === "low" ? 1 : settings.quality === "medium" ? [1, 1.75] : [1, 2];
+  const dpr: number | [number, number] = settings.quality === "low" ? 1 : [1, 2];
 
   return (
     <div className="h-full w-full" aria-label="3D mahjong table">
