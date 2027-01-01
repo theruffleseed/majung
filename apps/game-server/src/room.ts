@@ -199,6 +199,12 @@ function parseClientAction(raw: unknown, seat: Seat): GameAction | null {
 
 export class MahjongRoom extends Room {
   /**
+   * Multiplier for server-side action timers. Production is always 1; timed
+   * integration tests use a smaller value so timeout paths run in milliseconds.
+   */
+  timingScale = 1;
+
+  /**
    * Colyseus locks a room once `clients + reservedSeats >= maxClients`. The room
    * seats three players; a fourth handshake slot keeps the matchmaker from
    * rejecting resume/duplicate joins with a generic "room is locked" error, so
@@ -618,8 +624,12 @@ export class MahjongRoom extends Room {
     this.clearNextHandTimer();
   }
 
+  private scaledMs(ms: number): number {
+    return Math.max(1, Math.round(ms * this.timingScale));
+  }
+
   private scheduleTurnTimer(): void {
-    const ms = this.settings.turnSeconds * 1000;
+    const ms = this.scaledMs(this.settings.turnSeconds * 1000);
     this.turnDeadlineAt = Date.now() + ms;
     this.turnTimer = this.clock.setTimeout(() => {
       this.turnTimer = undefined;
@@ -631,14 +641,14 @@ export class MahjongRoom extends Room {
     this.claimTimer = this.clock.setTimeout(() => {
       this.claimTimer = undefined;
       this.timeoutClaimWindow();
-    }, CLAIM_WINDOW_SECONDS * 1000);
+    }, this.scaledMs(CLAIM_WINDOW_SECONDS * 1000));
   }
 
   private scheduleRobberyTimer(): void {
     this.robberyTimer = this.clock.setTimeout(() => {
       this.robberyTimer = undefined;
       this.timeoutRobberyWindow();
-    }, ROBBERY_WINDOW_SECONDS * 1000);
+    }, this.scaledMs(ROBBERY_WINDOW_SECONDS * 1000));
   }
 
   private handKey(state: GameState): string {
@@ -755,11 +765,12 @@ export class MahjongRoom extends Room {
     }
 
     this.status = "PLAYING";
-    this.resultDeadlineAt = Date.now() + this.settings.nextHandSeconds * 1000;
+    const nextHandMs = this.scaledMs(this.settings.nextHandSeconds * 1000);
+    this.resultDeadlineAt = Date.now() + nextHandMs;
     this.nextHandTimer = this.clock.setTimeout(() => {
       this.nextHandTimer = undefined;
       this.beginNextHand();
-    }, this.settings.nextHandSeconds * 1000);
+    }, nextHandMs);
   }
 
   private autoPlayTurn(): void {

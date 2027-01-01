@@ -514,21 +514,27 @@ describe("Maju-ng game server", () => {
     await waitUntil(() => charlie.errors.some((e) => e.code === "BAD_REQUEST"), "unknown reaction rejected");
   });
 
-  it("reconnects a dropped connection transparently", async () => {
-    const beforeDropped = bob.dropped;
-    const beforeReconnected = bob.reconnected;
+  it("reconnects repeated dropped connections transparently", async () => {
     // The SDK refuses automatic reconnection until a room is five seconds old; bypass in tests.
     bob.room.reconnection.minUptime = 0;
     bob.room.reconnection.minDelay = 40;
     bob.room.reconnection.maxDelay = 80;
-    // leave(false) resolves only once the room has fully left, so do not await it here.
-    void bob.room.leave(false);
-    await waitUntil(() => bob.dropped > beforeDropped, "bob drop callback");
-    await waitUntil(() => host.lobby.seats[1].connected === false, "host sees bob disconnected");
-    await waitUntil(() => bob.reconnected > beforeReconnected, "bob reconnected", 12000);
-    await waitUntil(() => host.lobby.seats[1].connected === true, "host sees bob reconnected");
-    await waitUntil(() => bob.welcome && bob.snapshot, "bob resynced");
-    assert.equal(bob.welcome.seat, 1);
+    const handNumber = bob.snapshot?.game.handNumber;
+
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const beforeDropped = bob.dropped;
+      const beforeReconnected = bob.reconnected;
+      // leave(false) resolves only once the room has fully left, so do not await it here.
+      void bob.room.leave(false);
+      await waitUntil(() => bob.dropped > beforeDropped, `bob drop callback (cycle ${cycle + 1})`);
+      await waitUntil(() => host.lobby.seats[1].connected === false, `host sees bob disconnected (cycle ${cycle + 1})`);
+      await waitUntil(() => bob.reconnected > beforeReconnected, `bob reconnected (cycle ${cycle + 1})`, 12000);
+      await waitUntil(() => host.lobby.seats[1].connected === true, `host sees bob reconnected (cycle ${cycle + 1})`);
+      await waitUntil(() => bob.welcome && bob.snapshot, `bob resynced (cycle ${cycle + 1})`);
+      assert.equal(bob.welcome.seat, 1);
+      assert.equal(bob.snapshot.game.handNumber, handNumber);
+      assert.equal(bob.lobby.seats[1].connected, true);
+    }
   });
 
   it("resumes a seat with playerId and resumeKey after the grace window or a takeover", async () => {

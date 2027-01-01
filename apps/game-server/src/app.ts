@@ -15,6 +15,11 @@ export interface CreateServerOptions {
   webAppUrl?: string;
   /** Disable Colyseus's startup banner (useful in tests). */
   greet?: boolean;
+  /**
+   * Scale factor for room action timers. Leave at 1 in production; timed
+   * integration tests pass a small value to exercise timeout paths quickly.
+   */
+  timerScale?: number;
 }
 
 export interface GameServerHandle {
@@ -87,7 +92,15 @@ export function createGameServer(options: CreateServerOptions = {}): GameServerH
     express: configureExpress,
     greet: options.greet ?? process.env.NODE_ENV !== "test",
   });
-  server.define(ROOM_NAME, MahjongRoom);
+  if (options.timerScale !== undefined && options.timerScale !== 1) {
+    const scale = Math.max(0.001, options.timerScale);
+    class TimedMahjongRoom extends MahjongRoom {
+      override timingScale = scale;
+    }
+    server.define(ROOM_NAME, TimedMahjongRoom);
+  } else {
+    server.define(ROOM_NAME, MahjongRoom);
+  }
 
   return { server, transport, persistence };
 }

@@ -31,7 +31,8 @@ pnpm --filter @maju-ng/shared-types test
 pnpm --filter @maju-ng/ui test
 
 # server integration with real Colyseus SDK clients (12), persistence (6) and
-# optional Prisma integration (2; skipped unless RUN_PRISMA_TESTS=1 + DATABASE_URL)
+# timed timeout tests (4); plus optional Prisma integration (2; skipped unless
+# RUN_PRISMA_TESTS=1 + DATABASE_URL)
 pnpm --filter @maju-ng/game-server test
 
 # web helpers, render smoke tests and live connection test (15 tests)
@@ -77,9 +78,22 @@ Boots a real `Server` + `WebSocketTransport` on an ephemeral port and drives it 
   no seed leakage in any snapshot
 - unanimous next-hand start
 - quick/text chat sanitisation and reactions, invalid payloads rejected
-- transparent socket drop and SDK auto-reconnect
+- three consecutive transparent socket drops with SDK auto-reconnect (seat, lobby presence and
+  hand number survive each cycle)
 - resume by `playerId` + `resumeKey` (wrong key rejected, connected seat protected with
   `SEAT_IN_USE`, offline seat taken over)
+
+### Timers (`apps/game-server/tests/timers.test.ts`)
+
+Runs against a real server created with `createGameServer({ timerScale: 0.03 })`, which scales only
+the server-side timeout durations (production default is 1):
+
+- turn timer auto-discards for an idle player and advances play
+- turn timer auto-wins on a winning hand, records the result, then the next-hand deadline starts the
+  next hand with no votes
+- claim window timeout force-passes pending seats and resolves the claim
+- robbery window timeout force-passes and completes the added Kong (payment and replacement draw)
+- the timer APIs remain server-authoritative; clients only observe the resulting snapshots
 
 ### Shared packages
 
@@ -172,9 +186,10 @@ In the standard test run that suite is skipped and not executed.
 
 ## Known gaps
 
-- Server timers (auto-discard, claim timeout, next-hand delay) are covered by code review but not
-  by a timed integration test, because the minimum turn setting is 10 seconds and tests keep a
-  short timeout. A future test can inject a faster clock.
+- Timed tests use a scaled timer (3% of production durations) rather than waiting real 10–40
+  second turns; a long real-time soak test has not been run.
+- Mobile performance (frame rate, GPU memory, battery) was not profiled in a real browser/device
+  because no Chromium binary is available here.
 - No browser end-to-end suite (Playwright) is configured in this environment.
 - Docker images and Compose were not built or run locally (no Docker daemon). The game-server
   Dockerfile runs `prisma generate` at build time and `prisma migrate deploy` at start when

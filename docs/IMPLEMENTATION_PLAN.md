@@ -86,3 +86,12 @@ Phases are ordered so each one leaves a testable artefact. Status is updated as 
 - [x] Browserless render smoke tests (5) and live-server connection test (1) for the web client.
 - [ ] Manual browser click-through on phone and desktop viewports (real Chromium was unavailable
       in the build environment; checklist in TESTING.md).
+
+## Phase 9 — Robustness
+
+- [x] Scaled-timer test hook (`createGameServer({ timerScale })`, production default 1) and timed
+      integration tests for auto-discard, auto-win, next-hand deadline, claim timeout and robbery
+      timeout.
+- [x] Repeated transparent reconnect test (three drop/reconnect cycles with state preserved).
+- [ ] Real-time soak/load test and low-end mobile frame-rate profiling (blocked by no browser /
+      real device here).

@@ -89,6 +89,12 @@ generates the client for x64 and arm64 Debian OpenSSL 3 targets during build and
 `prisma migrate deploy` before startup when `DATABASE_URL` is set. Local development without a
 database needs neither step.
 
+## Testing hooks
+
+`createGameServer({ timerScale })` scales only the server-side timeout durations and exists for
+timed integration tests (3% in `tests/timers.test.ts`); production uses the default of 1. The
+server timers remain authoritative for every client.
+
 ## Packages and build
 
 - All workspace packages are TypeScript source consumed directly (`"exports": "./src/index.ts"`),

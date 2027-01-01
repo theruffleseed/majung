@@ -464,9 +464,13 @@ describe("web client connection layer against the real game server", () => {
       ],
       [0],
     );
-    // Every bomb is represented once in the fan list (no double rows).
+    // The engine already includes every Bomb row in fanItems; the display helper must not add
+    // a second row for any bomb (duplicate non-bomb codes such as FLOWER_FOUR can be legitimate).
     const lines = fanEntries(result.fanItems, result.bombs, 10);
-    assert.equal(new Set(lines.map((line) => line.code)).size, lines.length);
+    assert.equal(lines.length, result.fanItems.length);
+    for (const bomb of result.bombs) {
+      assert.equal(lines.filter((line) => line.code === bomb).length, 1, `bomb ${bomb} appears once`);
+    }
     assert.equal(ended.game.phase, "ROUND_COMPLETED");
 
     // Not yet match complete after one hand, so next-hand voting applies.
