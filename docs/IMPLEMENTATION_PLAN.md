@@ -93,8 +93,13 @@ Phases are ordered so each one leaves a testable artefact. Status is updated as 
       integration tests for auto-discard, auto-win, next-hand deadline, claim timeout and robbery
       timeout.
 - [x] Repeated transparent reconnect test (three drop/reconnect cycles with state preserved).
-- [ ] Real-time soak/load test and low-end mobile frame-rate profiling (blocked by no browser /
-      real device here).
+- [x] Real-time soak/load tests: engine repeated full matches (`packages/mahjong-engine/tests/soak.test.ts`),
+      concurrent 3-room server soak with reconnect/cleanup (`apps/game-server/tests/soak.test.ts`),
+      standalone `pnpm --filter @maju-ng/game-server soak` runner (validated up to 8 rooms / 24 clients /
+      24 hands), bounded reaction-controller soak, and allocation-free gesture sampler + deferred voice
+      preload hardening. Results in `docs/PHASE_9_VALIDATION.md`.
+- [ ] Low-end mobile frame-rate profiling on real devices (software-rendered browser measurements are
+      recorded in `docs/PHASE_9_VALIDATION.md` but physical-device sign-off remains part of Phase 6).
 
 ## Phase 10 — Expressive avatars (Phase 8 in UX plan)
 

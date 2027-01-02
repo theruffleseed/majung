@@ -12,7 +12,7 @@ pnpm typecheck     # tsc --noEmit in every package
 The packages use Node's built-in test runner with `tsx`:
 
 ```bash
-# engine (33 tests)
+# engine (34 tests)
 pnpm --filter @maju-ng/mahjong-engine test
 
 # ruleset invariants (6 tests)
@@ -30,8 +30,9 @@ pnpm --filter @maju-ng/shared-types test
 # tile helpers (4 tests)
 pnpm --filter @maju-ng/ui test
 
-# server integration with real Colyseus SDK clients (12), persistence (6) and
-# timed timeout tests (4); plus optional Prisma integration (2; skipped unless
+# server integration with real Colyseus SDK clients (12), persistence (6),
+# timed timeout tests (4), unified HTTP (1) and concurrent soak/load (1);
+# plus optional Prisma integration (2; skipped unless
 # RUN_PRISMA_TESTS=1 + DATABASE_URL)
 pnpm --filter @maju-ng/game-server test
 
@@ -82,6 +83,18 @@ Boots a real `Server` + `WebSocketTransport` on an ephemeral port and drives it 
   hand number survive each cycle)
 - resume by `playerId` + `resumeKey` (wrong key rejected, connected seat protected with
   `SEAT_IN_USE`, offline seat taken over)
+
+### Soak/load (`apps/game-server/tests/soak.test.ts`, `apps/game-server/scripts/soak-load.ts`)
+
+- Concurrent three-client rooms play two hands each through real WebSocket SDK clients, with a
+  transparent guest reconnect during the run, sanitised snapshot checks, zero-sum score checks and
+  cleanup to `/health rooms == 0`.
+- Standalone `pnpm --filter @maju-ng/game-server soak` scales load via `SOAK_ROOMS`,
+  `SOAK_HANDS` and `SOAK_RECONNECT` and prints elapsed time, throughput and heap metrics.
+- Engine `soak.test.ts` runs repeated full matches checking tile conservation, zero-sum scores,
+  finite state hashes and no stuck states.
+- Web reaction-controller/voice soak tests check bounded queues/cooldowns/dedupe sets and cached
+  audio handles over long simulations.
 
 ### Timers (`apps/game-server/tests/timers.test.ts`)
 
@@ -193,10 +206,12 @@ In the standard test run that suite is skipped and not executed.
 
 ## Known gaps
 
-- Timed tests use a scaled timer (3% of production durations) rather than waiting real 10–40
-  second turns; a long real-time soak test has not been run.
-- Mobile performance (frame rate, GPU memory, battery) was not profiled in a real browser/device
-  because no Chromium binary is available here.
+- Real-time soak/load runs are automated (see `docs/PHASE_9_VALIDATION.md`); timed timeout paths
+  still use scaled timers rather than waiting full production 10–40 second turns.
+- Expressive-avatar browser measurements use software WebGL; real-phone frame-rate/battery
+  profiling remains pending.
+- Mobile performance (frame rate, GPU memory, battery) was not profiled on physical devices;
+  local Chromium software-rendered measurements are recorded in `docs/PHASE_9_VALIDATION.md`.
 - No browser end-to-end suite (Playwright) is configured in this environment.
 - Docker images and Compose were not built or run locally (no Docker daemon). The game-server
   Dockerfile runs `prisma generate` at build time and `prisma migrate deploy` at start when

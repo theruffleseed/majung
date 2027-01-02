@@ -38,7 +38,7 @@
 ## Performance and safety
 
 - No engine/scoring/network changes; no animation state in engine. Event processing runs only on snapshots; 3D layers mutate existing bones/morphs in the existing single `useFrame`.
-- At most one active performance per seat, bounded queue, short cooldowns, cached audio elements and no per-frame allocations beyond small sample objects; all timers/listeners/audio handles are cleaned up.
+- At most one active performance per seat, bounded queue, short cooldowns, cached audio elements and an allocation-free runtime gesture buffer; all timers/listeners/audio handles are cleaned up. Voice clips preload on first user gesture (when voice is enabled) instead of at page mount.
 - Opponent tile kinds are never read (only public events and the viewer's own hand for the useful-draw heuristic).
 
 ## Implementation status (delivered)
