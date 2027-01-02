@@ -36,6 +36,7 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
   const viewer = seat;
   const settings = useGameStore((state) => state.settings);
   const reactions = useGameStore((state) => state.reactions);
+  const connectionStatus = useGameStore((state) => state.status);
   const now = useServerNow(250);
   const [webgl, setWebgl] = useState<boolean | null>(null);
 
@@ -87,6 +88,15 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
 
   const dead = own && "connected" in own && own.connected === false;
 
+  // Reconnects rebuild the table from the latest snapshot without replaying
+  // events that happened before or during the connection gap.
+  const sequenceResetKeyRef = useRef(0);
+  const previousConnectionRef = useRef(connectionStatus);
+  if (connectionStatus === "connected" && previousConnectionRef.current !== "connected") {
+    sequenceResetKeyRef.current += 1;
+  }
+  if (previousConnectionRef.current !== connectionStatus) previousConnectionRef.current = connectionStatus;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between gap-3 px-4 pb-1 text-[13px] leading-tight text-[#d7ded6]">
@@ -104,6 +114,7 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
               reactions={reactions}
               onDiscard={(tile) => sendAction({ type: "DISCARD", tile })}
               handDisabled={Boolean(dead)}
+              sequenceResetKey={sequenceResetKeyRef.current}
             />
           </TableBoundary>
         ) : (

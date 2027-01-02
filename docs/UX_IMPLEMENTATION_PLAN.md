@@ -1,6 +1,6 @@
 # Physical Table UX — Implementation Plan
 
-**Status:** Phase 0 complete; Phase 1 foundation and Phase 2 integrated hand implemented. Real-device acceptance still pending.  
+**Status:** Phase 0 complete; Phase 1 foundation, Phase 2 integrated hand and Phase 3 table sequence implemented. Real-device acceptance still pending.  
 **Confirmed direction:** physical tile interaction, seat-perspective camera, integrated 3D local hand.
 
 ## 1. Scope and invariants
@@ -102,8 +102,12 @@ Names are guidance, not a mandate. Prefer small extractions over a wholesale sce
 **Acceptance:** no duplicate visible hand UI in 3D; pending state blocks duplicate discards; rejected actions restore the selected tile; identical copies keep stable IDs; all verified by unit tests and local browser touch/mouse tests.
 
 ### Phase 3 — Physical table sequence
-Replace approximate wall with explicit visual layout and draw/replacement positions driven by authoritative state/events; animate draw, discard, bonus replacement, meld and claimed-discard transitions.  
-**Acceptance:** event order correct, claimed discard handled correctly, reconnect does not replay old animations.
+- [x] Replace the approximate wall with an explicit 40-slot, 20-stack wall layout with distinct head draw and tail replacement markers (`TableSequence3D.tsx`, `lib/tableSequence.ts`).
+- [x] Drive wall removals and draw/replacement origins from authoritative `wallRemaining` and sanitized `recentEvents`.
+- [x] Queue ordered ghost-tile transitions for draws, tail replacements, bonus reveals, discards, concealed/added/claimed melds and claim wins.
+- [x] Merge claimed-discard `CLAIM_RESOLVED` + declared meld events into a discard-to-meld transition so the claimed discard is handled once, in order.
+- [x] Suppress historical replay on first mount, new hand, sequence gaps and explicit GameScreen reconnect resets.
+**Acceptance:** event order is preserved; claimed discards fly from the discard area to the claimer meld; reconnect/new-hand snapshots rebuild from current state without replaying old animations; covered by `tests/tableSequence.test.ts` and local browser checks.
 
 ### Phase 4 — Claims and decisions
 Present legal choices and contributing tiles from sanitised claim options; handle Chow alternatives, Pong/Kong/Win, pass, robbery and timeout.  

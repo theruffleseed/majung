@@ -12,6 +12,7 @@ import { relativeSeat, sortedHand } from "@/lib/gameText";
 import { useGameStore } from "@/lib/store";
 import { Avatar3D } from "./Avatar3D";
 import { ConcealedHand3D, OpponentHandBacks } from "./TableHand3D";
+import { TableSequence } from "./TableSequence3D";
 import { TableTile } from "./TableTile3D";
 import { TABLE_SURFACE_Y } from "@/lib/hand3d";
 
@@ -47,6 +48,8 @@ export interface Table3DProps {
   onDiscard?: (tile: TileKind) => boolean | void;
   /** Disable local-hand interaction (for example while offline). */
   handDisabled?: boolean;
+  /** Increment on reconnect so sequence animations are not replayed. */
+  sequenceResetKey?: number;
 }
 
 type Vec2 = [number, number];
@@ -98,37 +101,6 @@ function TurnRing({ position, color = "#c9a227", reducedMotion }: { position: [n
       <ringGeometry args={[0.46, 0.56, 36]} />
       <meshBasicMaterial color={color} transparent opacity={0.9} side={THREE.DoubleSide} />
     </mesh>
-  );
-}
-
-function WallTiles({ remaining }: { remaining: number }) {
-  const positions = useMemo(() => {
-    // Border cells of a 6 x 6 square, stacked in two layers: up to 40 tiles.
-    const cells: Array<[number, number]> = [];
-    for (let z = 0; z < 6; z++) {
-      for (let x = 0; x < 6; x++) {
-        if (x === 0 || x === 5 || z === 0 || z === 5) cells.push([x, z]);
-      }
-    }
-    const count = Math.min(40, Math.max(0, Math.ceil(remaining / 2)));
-    const out: Array<[number, number, number]> = [];
-    for (let i = 0; i < count; i++) {
-      const cell = cells[i % cells.length];
-      const layer = Math.floor(i / cells.length);
-      const step = 0.36;
-      const x = (cell[0] - 2.5) * step;
-      const z = (cell[1] - 2.5) * step;
-      out.push([x, TABLE_TOP + layer * 0.07, z]);
-    }
-    return out;
-  }, [remaining]);
-
-  return (
-    <group>
-      {positions.map((pos, index) => (
-        <TableTile key={index} position={pos} width={0.3} depth={0.4} faceDown />
-      ))}
-    </group>
   );
 }
 
@@ -219,6 +191,7 @@ function Scene({
   soloBots,
   onDiscard,
   handDisabled,
+  sequenceResetKey,
 }: {
   game: ClientGameState;
   lobby: LobbyView | null;
@@ -227,6 +200,7 @@ function Scene({
   soloBots: boolean;
   onDiscard?: (tile: TileKind) => boolean | void;
   handDisabled?: boolean;
+  sequenceResetKey: number;
 }) {
   const settings = useGameStore((state) => state.settings);
   const profile = useGameStore((state) => state.profile);
@@ -277,7 +251,7 @@ function Scene({
         <meshBasicMaterial color="#3d8a7e" transparent opacity={0.7} />
       </mesh>
 
-      <WallTiles remaining={game.wallRemaining} />
+      <TableSequence game={game} viewer={viewer} resetKey={sequenceResetKey} />
 
       {/* Discards and melds per seat, in relative positions */}
       {seats.map((seat) => {
@@ -376,6 +350,7 @@ export default function Table3D({
   soloBots = false,
   onDiscard,
   handDisabled = false,
+  sequenceResetKey = 0,
 }: Table3DProps) {
   const settings = useGameStore((state) => state.settings);
   const dpr: number | [number, number] = settings.quality === "low" ? 1 : [1, 2];
@@ -419,6 +394,7 @@ export default function Table3D({
           soloBots={soloBots}
           onDiscard={onDiscard}
           handDisabled={handDisabled}
+          sequenceResetKey={sequenceResetKey}
         />
         <OrbitControls
           ref={attachControls}

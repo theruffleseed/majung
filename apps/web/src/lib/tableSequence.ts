@@ -1,0 +1,364 @@
+import type { GameEvent, Seat, TileKind } from "@maju-ng/mahjong-engine";
+import { relativeSeat } from "./gameText";
+import { TABLE_SURFACE_Y } from "./hand3d";
+
+export const WALL_CAPACITY = 40;
+
+export interface WallSlot {
+  index: number;
+  x: number;
+  z: number;
+  layer: number;
+}
+
+function buildWallSlots(): WallSlot[] {
+  // Three-player wall after the deal has at most 40 remaining tiles: twenty
+  // stacks (two tiles high) on an explicit 6x6 border path, ordered from the
+  // normal draw head to the tail-replacement end.
+  const cells: Array<[number, number]> = [];
+  for (let z = 0; z < 6; z++) {
+    for (let x = 0; x < 6; x++) {
+      if (x === 0 || x === 5 || z === 0 || z === 5) cells.push([x, z]);
+    }
+  }
+  const slots: WallSlot[] = [];
+  for (const [cx, cz] of cells) {
+    for (let layer = 0; layer < 2; layer++) {
+      slots.push({
+        index: slots.length,
+        x: (cx - 2.5) * 0.36,
+        z: (cz - 2.5) * 0.36,
+        layer,
+      });
+    }
+  }
+  return slots;
+}
+
+export const WALL_SLOTS: readonly WallSlot[] = buildWallSlots();
+
+export function wallSlotPosition(index: number): [number, number, number] {
+  const slot = WALL_SLOTS[Math.max(0, Math.min(WALL_SLOTS.length - 1, index))]!;
+  return [slot.x, TABLE_SURFACE_Y + slot.layer * 0.07, slot.z];
+}
+
+export interface GlobalSeatFrame {
+  u: [number, number];
+  t: [number, number];
+  angle: number;
+}
+
+export function seatFrame(rel: number): GlobalSeatFrame {
+  const angle = (rel * Math.PI * 2) / 3;
+  return { angle, u: [Math.sin(angle), Math.cos(angle)], t: [Math.cos(angle), -Math.sin(angle)] };
+}
+
+export function localToWorld(frame: GlobalSeatFrame, radial: number, tangent: number): [number, number] {
+  return [
+    frame.u[0] * radial + frame.t[0] * tangent,
+    frame.u[1] * radial + frame.t[1] * tangent,
+  ];
+}
+
+function seatAnchor(rel: number, radial: number, tangent: number, y: number): [number, number, number] {
+  const [x, z] = localToWorld(seatFrame(rel), radial, tangent);
+  return [x, y, z];
+}
+
+export function handAnchor(rel: number): [number, number, number] {
+  return seatAnchor(rel, 2.7, 0, TABLE_SURFACE_Y + 0.35);
+}
+
+export function meldAnchor(rel: number): [number, number, number] {
+  return seatAnchor(rel, 2.86, 0, TABLE_SURFACE_Y + 0.25);
+}
+
+export function bonusAnchor(rel: number): [number, number, number] {
+  return seatAnchor(rel, 2.35, 1.1, TABLE_SURFACE_Y + 0.45);
+}
+
+export function discardSlotPosition(rel: number, discardIndex: number): [number, number, number] {
+  const index = Math.max(0, discardIndex);
+  const col = index % 8;
+  const row = Math.floor(index / 8);
+  const tangent = (col - 3.5) * 0.45;
+  const radial = 2.18 - row * 0.5;
+  return seatAnchor(rel, radial, tangent, TABLE_SURFACE_Y);
+}
+
+export type TableAnimationKind = "draw" | "replacement" | "discard" | "bonus" | "meld" | "claim";
+
+export interface TableAnimation {
+  id: string;
+  seq: number;
+  kind: TableAnimationKind;
+  seat: Seat;
+  tile?: TileKind;
+  tiles?: TileKind[];
+  faceDown: boolean;
+  claimed?: boolean;
+  start: [number, number, number];
+  end: [number, number, number];
+  durationMs: number;
+  arc: number;
+}
+
+export interface SequenceState {
+  handNumber: number;
+  lastSeq: number;
+  headRemoved: number;
+  tailRemoved: number;
+}
+
+export interface SequenceInput {
+  handNumber: number;
+  wallRemaining: number;
+  events: readonly GameEvent[];
+  viewer: Seat;
+  discardCounts: readonly [number, number, number];
+}
+
+export interface SequenceReconciliation {
+  state: SequenceState;
+  animations: TableAnimation[];
+}
+
+function maxSeq(events: readonly GameEvent[]): number {
+  let max = 0;
+  for (const event of events) if (event.seq > max) max = event.seq;
+  return max;
+}
+
+function resetState(input: SequenceInput): SequenceState {
+  const remaining = Math.max(0, Math.min(WALL_CAPACITY, input.wallRemaining));
+  return {
+    handNumber: input.handNumber,
+    lastSeq: maxSeq(input.events),
+    headRemoved: 0,
+    tailRemoved: WALL_CAPACITY - remaining,
+  };
+}
+
+function asSeat(value: unknown): Seat | undefined {
+  return value === 0 || value === 1 || value === 2 ? value : undefined;
+}
+
+interface BuildResult {
+  animations: TableAnimation[];
+  headRemoved: number;
+  tailRemoved: number;
+}
+
+function buildAnimations(events: readonly GameEvent[], input: SequenceInput, headStart: number, tailStart: number): BuildResult {
+  const animations: TableAnimation[] = [];
+  let headRemoved = headStart;
+  let tailRemoved = tailStart;
+  const discardIndexFor = (seat: Seat): number => Math.max(0, (input.discardCounts[seat] ?? 0) - 1);
+
+  const push = (animation: Omit<TableAnimation, "id"> & { id?: string }) => {
+    animations.push({ ...animation, id: animation.id ?? `seq-${animation.seq}-${animation.kind}` });
+  };
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i]!;
+    const seat = event.seat ?? input.viewer;
+    const rel = relativeSeat(input.viewer, seat);
+
+    if (event.type === "TILE_DRAWN") {
+      const slot = Math.min(WALL_CAPACITY - 1, headRemoved);
+      headRemoved = Math.min(WALL_CAPACITY, headRemoved + 1);
+      push({
+        seq: event.seq,
+        kind: "draw",
+        seat,
+        tile: event.tile,
+        faceDown: !event.tile,
+        start: wallSlotPosition(slot),
+        end: handAnchor(rel),
+        durationMs: 220,
+        arc: 0.7,
+      });
+      continue;
+    }
+
+    if (event.type === "BONUS_REPLACED") {
+      const slot = Math.max(0, WALL_CAPACITY - 1 - tailRemoved);
+      tailRemoved = Math.min(WALL_CAPACITY - headRemoved, tailRemoved + 1);
+      push({
+        seq: event.seq,
+        kind: "replacement",
+        seat,
+        tile: event.tile,
+        faceDown: !event.tile,
+        start: wallSlotPosition(slot),
+        end: handAnchor(rel),
+        durationMs: 220,
+        arc: 0.7,
+      });
+      continue;
+    }
+
+    if (event.type === "BONUS_REVEALED") {
+      if (event.tile) {
+        push({
+          seq: event.seq,
+          kind: "bonus",
+          seat,
+          tile: event.tile,
+          faceDown: false,
+          start: handAnchor(rel),
+          end: bonusAnchor(rel),
+          durationMs: 260,
+          arc: 0.4,
+        });
+      }
+      continue;
+    }
+
+    if (event.type === "TILE_DISCARDED") {
+      if (event.tile) {
+        push({
+          seq: event.seq,
+          kind: "discard",
+          seat,
+          tile: event.tile,
+          faceDown: false,
+          start: handAnchor(rel),
+          end: discardSlotPosition(rel, discardIndexFor(seat)),
+          durationMs: 300,
+          arc: 0.55,
+        });
+      }
+      continue;
+    }
+
+    if (event.type === "CLAIM_RESOLVED") {
+      const result = event.data?.result;
+      const discarder = asSeat(event.data?.discarder);
+      const tile = event.data?.tile as TileKind | undefined;
+      if ((result === "PONG" || result === "CHOW" || result === "KONG") && discarder !== undefined && event.seat !== undefined) {
+        const next = events[i + 1];
+        const declaredType = result === "PONG" ? "PONG_DECLARED" : result === "CHOW" ? "CHOW_DECLARED" : "KONG_DECLARED";
+        if (next && next.type === declaredType && next.seat === event.seat) {
+          i += 1;
+          const meldTile = next.tile ?? tile;
+          if (meldTile) {
+            const tiles: TileKind[] = result === "KONG"
+              ? [meldTile, meldTile, meldTile, meldTile]
+              : [meldTile, meldTile, meldTile];
+            push({
+              seq: event.seq,
+              kind: "meld",
+              seat: event.seat,
+              tile: meldTile,
+              tiles,
+              faceDown: false,
+              claimed: true,
+              start: discardSlotPosition(relativeSeat(input.viewer, discarder), discardIndexFor(discarder)),
+              end: meldAnchor(rel),
+              durationMs: 380,
+              arc: 0.55,
+            });
+          }
+          continue;
+        }
+      }
+      if (result === "WIN" && discarder !== undefined && event.seat !== undefined && tile) {
+        push({
+          seq: event.seq,
+          kind: "claim",
+          seat: event.seat,
+          tile,
+          faceDown: false,
+          claimed: true,
+          start: discardSlotPosition(relativeSeat(input.viewer, discarder), discardIndexFor(discarder)),
+          end: handAnchor(rel),
+          durationMs: 320,
+          arc: 0.5,
+        });
+      }
+      continue;
+    }
+
+    if (event.type === "PONG_DECLARED" || event.type === "CHOW_DECLARED" || event.type === "KONG_DECLARED") {
+      if (!event.tile) continue;
+      const from = asSeat(event.data?.from);
+      const tiles: TileKind[] = event.type === "KONG_DECLARED"
+        ? [event.tile, event.tile, event.tile, event.tile]
+        : [event.tile, event.tile, event.tile];
+      push({
+        seq: event.seq,
+        kind: "meld",
+        seat,
+        tile: event.tile,
+        tiles,
+        faceDown: false,
+        claimed: from !== undefined,
+        start: from !== undefined
+          ? discardSlotPosition(relativeSeat(input.viewer, from), discardIndexFor(from))
+          : handAnchor(rel),
+        end: meldAnchor(rel),
+        durationMs: 360,
+        arc: 0.5,
+      });
+    }
+  }
+
+  return { animations, headRemoved, tailRemoved };
+}
+
+/**
+ * Reconcile authoritative events into a one-way animation queue. The first
+ * snapshot, a new hand, or a sequence gap (reconnect) seeds the cursor without
+ * replaying historical events.
+ */
+export function reconcileSequence(previous: SequenceState | null, input: SequenceInput): SequenceReconciliation {
+  if (!previous || previous.handNumber !== input.handNumber) {
+    return { state: resetState(input), animations: [] };
+  }
+
+  const incoming = input.events
+    .filter((event) => event.seq > previous.lastSeq)
+    .slice()
+    .sort((a, b) => a.seq - b.seq);
+
+  if (incoming.length === 0) {
+    const visible = WALL_CAPACITY - previous.headRemoved - previous.tailRemoved;
+    if (visible === Math.min(WALL_CAPACITY, Math.max(0, input.wallRemaining))) {
+      return { state: previous, animations: [] };
+    }
+    const reset = resetState(input);
+    return { state: { ...reset, lastSeq: Math.max(previous.lastSeq, reset.lastSeq) }, animations: [] };
+  }
+
+  if (incoming[0]!.seq !== previous.lastSeq + 1) {
+    // Missed events while disconnected; rebuild from the latest snapshot only.
+    const reset = resetState(input);
+    return { state: reset, animations: [] };
+  }
+
+  const built = buildAnimations(incoming, input, previous.headRemoved, previous.tailRemoved);
+  let { headRemoved, tailRemoved } = built;
+  const desired = Math.max(0, Math.min(WALL_CAPACITY, input.wallRemaining));
+  if (WALL_CAPACITY - headRemoved - tailRemoved !== desired) {
+    tailRemoved = Math.max(0, Math.min(WALL_CAPACITY - headRemoved, WALL_CAPACITY - desired - headRemoved));
+    if (WALL_CAPACITY - headRemoved - tailRemoved !== desired) {
+      headRemoved = Math.max(0, WALL_CAPACITY - desired - tailRemoved);
+    }
+  }
+
+  return {
+    state: {
+      handNumber: input.handNumber,
+      lastSeq: Math.max(previous.lastSeq, maxSeq(incoming)),
+      headRemoved,
+      tailRemoved,
+    },
+    animations: built.animations,
+  };
+}
+
+/** Small helper used by tests to keep animation endpoints finite. */
+export function isFinitePosition(position: [number, number, number]): boolean {
+  return position.every((value) => Number.isFinite(value));
+}
