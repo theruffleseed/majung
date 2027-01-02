@@ -202,6 +202,8 @@ export function HomeClient({ initialCode = "", joinFirst = false }: HomeClientPr
           </div>
         </section>
 
+        <div className="mt-6"><Link href="/solo" className="btn btn-secondary w-full">Try solo test mode · play against bots</Link></div>
+
         <div className="mt-8 space-y-8">
           {joinFirst ? (
             <>
