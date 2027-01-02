@@ -27,8 +27,8 @@ import {
   HAND_TILE_HEIGHT,
   MELD_ROW_RADIAL,
   MELD_TILE_DEPTH,
+  MELD_TILE_HEIGHT,
   MELD_TILE_WIDTH,
-  TABLE_LAYOUT_SCALE,
   localToWorld,
   seatFrame,
 } from "@/lib/tableLayout";
@@ -158,7 +158,7 @@ function MeldRow({
           rotationY={frame.angle}
           width={MELD_TILE_WIDTH}
           depth={MELD_TILE_DEPTH}
-          height={HAND_TILE_HEIGHT}
+          height={MELD_TILE_HEIGHT}
           faceDown={item.down}
         />
       ))}

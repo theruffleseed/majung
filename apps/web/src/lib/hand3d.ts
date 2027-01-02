@@ -1,13 +1,13 @@
 import type { TileKind } from "@maju-ng/shared-types";
-import { TABLE_HALF, TABLE_LAYOUT_SCALE, TABLE_SURFACE_Y } from "./tableLayout";
+import { TABLE_HALF, TABLE_SURFACE_Y, TILE_THICKNESS } from "./tableLayout";
 
 export { TABLE_SURFACE_Y };
 export const HAND_DRAG_THRESHOLD_PX = 8;
 export const HAND_DISCARD_RADIUS = TABLE_HALF * 0.96;
-export const HAND_DRAG_MAX_RADIUS = TABLE_HALF + 0.15 * (TABLE_LAYOUT_SCALE * 2.45);
-export const HAND_LIFT_DRAGGED = 0.2 * TABLE_LAYOUT_SCALE;
-export const HAND_LIFT_SELECTED = 0.1 * TABLE_LAYOUT_SCALE;
-export const HAND_DRAG_PLANE_OFFSET = 0.12 * TABLE_LAYOUT_SCALE * 1.6;
+export const HAND_DRAG_MAX_RADIUS = TABLE_HALF + 0.15;
+export const HAND_LIFT_DRAGGED = TILE_THICKNESS * 1.45;
+export const HAND_LIFT_SELECTED = TILE_THICKNESS * 0.75;
+export const HAND_DRAG_PLANE_OFFSET = TILE_THICKNESS * 1.5;
 
 export interface VisualTile {
   id: string;

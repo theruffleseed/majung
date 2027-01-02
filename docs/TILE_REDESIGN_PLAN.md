@@ -1,4 +1,38 @@
-# Realistic Mahjong Tile Redesign — Inspection & Plan
+# Realistic Mahjong Tile Redesign — Inspection, Plan & Implementation
+
+## Implementation status (complete)
+
+Implemented on `feat/physical-table-ux-phase-0`:
+
+- `TableTile3D.tsx` now builds every tile from two rounded, beveled physical slabs:
+  an ivory/porcelain face layer (`TILE_FACE_THICKNESS = 0.018`) and a jade-green resin
+  back layer (`TILE_BACK_THICKNESS = 0.034`), with flush face/back artwork overlays and
+  shared cached geometries/materials (`tileGeometry.ts`, `tileTexture.ts`).
+- Face and back materials use `meshPhysicalMaterial` with clearcoat (`0.55`), low
+  roughness, tuned env response and procedural porcelain micro-bump. Textures are
+  generated locally at `256 × 352` and cached per tile kind/back.
+- Canonical tile size is `0.125 × 0.170 × 0.052` across hands, opponent backs, discards,
+  melds, wall and animation ghosts.
+- Local concealed hand stands upright with an 8° backward lean and readable faces;
+  opponent concealed hands stand upright showing the green back layer only from the
+  public `handCount`. Dragged hand tiles flatten as they follow the pointer; selected
+  tiles lift `0.85 × thickness`.
+- Discards and melds lie flat face-up; wall tiles sit in two flush face-down layers
+  (`WALL_LAYER_OFFSET = TILE_THICKNESS + 0.001`) with side runs rotated radially.
+- 2D fallback, privacy, animation endpoints, tap-twice/drag discard and camera/orbit
+  behavior are unchanged.
+
+### Verification
+
+- `pnpm --filter @maju-ng/web typecheck` passed.
+- `pnpm --filter @maju-ng/web test` passed (66 tests), including new canonical-size,
+  wall-stack flushness and cached rounded-geometry assertions.
+- Production Next build (`next build --webpack`) succeeded.
+- Headless Chromium + Xvfb screenshots verified desktop and mobile rendering (two-tone
+  layers, upright hand, green opponent backs, two-layer wall, gloss highlights) with no
+  console/page errors.
+- Mobile touch verification passed: tap-twice discard (14→13 tiles) and drag-to-discard
+  (14→13 tiles); selected tile lift and drag ghost were visually checked.
 
 ## Current implementation (findings)
 
@@ -37,7 +71,7 @@ Use one canonical physical tile size across all zones (instead of five mismatche
 - Layer split: green back `~0.66 × T`, ivory face `~0.34 × T`; tiny seam line.
 - Wall two-layer offset = `TILE_T + 0.001` (fixes floating stacks); wall markers sit above the top tile.
 - Hand row radial/discard/meld/wall positions recalculated from canonical `TILE_W/TILE_D/TILE_T` and checked for no overlaps inside `TABLE_HALF = 1.05`.
-- Selection/drag lifts recalibrated to thickness (selected lift ≈ `0.3 × TILE_T`, dragged ≈ `0.7 × TILE_T`); drag plane/drop ring unchanged.
+- Selection/drag lifts recalibrated to thickness (implemented selected lift `0.85 × TILE_T`, dragged lift `1.45 × TILE_T`); drag plane/drop ring unchanged.
 
 ## Placement on the table
 

@@ -30,6 +30,8 @@ export interface WallSlot {
   x: number;
   z: number;
   layer: number;
+  /** Tiles on left/right wall runs are rotated so their long axis is radial. */
+  rotationY: number;
 }
 
 function buildWallSlots(): WallSlot[] {
@@ -50,6 +52,7 @@ function buildWallSlots(): WallSlot[] {
         x: (cx - 2.5) * WALL_CELL_STEP,
         z: (cz - 2.5) * WALL_CELL_STEP,
         layer,
+        rotationY: cz === 0 || cz === 5 ? 0 : Math.PI / 2,
       });
     }
   }

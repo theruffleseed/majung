@@ -10,7 +10,6 @@ import {
   HAND_DRAG_PLANE_OFFSET,
   HAND_DRAG_THRESHOLD_PX,
   HAND_LIFT_DRAGGED,
-  HAND_LIFT_SELECTED,
   handInteractionReducer,
   initialHandInteraction,
   reconcileVisualHand,
@@ -325,7 +324,7 @@ export function ConcealedHand3D({
         const blocked = !canDiscard || forbidden.includes(entry.tile);
         const x = dragged && dragPosition ? dragPosition.x : placement.x;
         const z = dragged && dragPosition ? dragPosition.z : placement.z;
-        const y = TABLE_SURFACE_Y + (dragged ? HAND_LIFT_DRAGGED : selected ? HAND_LIFT_SELECTED : 0);
+        const y = TABLE_SURFACE_Y + (dragged ? HAND_LIFT_DRAGGED : 0);
         const dimmed = blocked || (interaction.phase !== "idle" && !selected);
         return (
           <group
@@ -340,7 +339,8 @@ export function ConcealedHand3D({
               width={HAND_TILE_WIDTH}
               depth={HAND_TILE_DEPTH}
               height={HAND_TILE_HEIGHT}
-              lifted={selected}
+              orientation={dragged ? "flat" : "upright"}
+              lifted={selected && !dragged}
               dimmed={dimmed}
               selected={selected && !blocked}
             />
@@ -374,6 +374,7 @@ export function OpponentHandBacks({
           width={OPPONENT_HAND_TILE_WIDTH}
           depth={OPPONENT_HAND_TILE_DEPTH}
           height={OPPONENT_HAND_TILE_HEIGHT}
+          orientation="upright"
           faceDown
         />
       ))}

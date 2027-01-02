@@ -6,7 +6,6 @@ import * as THREE from "three";
 import type { ClientGameState, Seat } from "@maju-ng/shared-types";
 import { TABLE_SURFACE_Y } from "@/lib/hand3d";
 import {
-  TABLE_LAYOUT_SCALE,
   WALL_LAYER_OFFSET,
   WALL_MARKER_RADIUS,
   WALL_TILE_DEPTH,
@@ -42,6 +41,7 @@ function TableWall({ headRemoved, tailRemoved }: { headRemoved: number; tailRemo
         <TableTile
           key={slot.index}
           position={[slot.x, TABLE_SURFACE_Y + slot.layer * WALL_LAYER_OFFSET, slot.z]}
+          rotationY={slot.rotationY}
           width={WALL_TILE_WIDTH}
           depth={WALL_TILE_DEPTH}
           height={WALL_TILE_HEIGHT}
@@ -63,7 +63,7 @@ function ghostTransform(animation: TableAnimation, index: number, t: number) {
   const length = Math.hypot(dx, dz) || 1;
   const perpX = -dz / length;
   const perpZ = dx / length;
-  const spread = animation.kind === "meld" ? 0.24 * TABLE_LAYOUT_SCALE : 0;
+  const spread = animation.kind === "meld" ? WALL_TILE_WIDTH * 1.02 : 0;
   const offset = (index - (count - 1) / 2) * spread;
   const x = sx + dx * t + perpX * offset;
   const z = sz + dz * t + perpZ * offset;
@@ -184,8 +184,8 @@ export function TableSequence({
                 <TableTile
                   kind={tile}
                   position={[0, 0, 0]}
-                  width={(active.kind === "meld" ? 0.26 : 0.3) * TABLE_LAYOUT_SCALE}
-                  depth={(active.kind === "meld" ? 0.36 : 0.4) * TABLE_LAYOUT_SCALE}
+                  width={WALL_TILE_WIDTH}
+                  depth={WALL_TILE_DEPTH}
                   height={WALL_TILE_HEIGHT}
                   faceDown={active.faceDown}
                 />
