@@ -68,18 +68,22 @@ through `normalizeAvatarConfig`.
   pinch (touch) or scroll (mouse) to zoom, with the pan target radius and vertical angles
   clamped so the avatar cannot be lost off-screen. When a realistic model is selected the live preview
   updates immediately and the physics layer can be checked before entering a game.
-- The 3D table is a **square** mahjong table. Seats occupy three cardinal sides: the local player
-  at the bottom (+Z), the next seat on the right (+X), the previous seat on the left (-X); the top
-  (-Z) side stays empty. Hands/discards/melds run along straight square sides rather than circular
-  arcs, and the camera pulls back responsively on narrow/portrait canvases so both side avatars
-  stay framed.
-- Avatars are enlarged (`AVATAR_SCALE = 1.7`) relative to the 4.9-unit square table and placed
-  beyond the table edge (`AVATAR_SIDE_OFFSET = 0.62`), keeping their bodies/chests clear of and
-  above the tabletop (chest height stays well above `TABLE_SURFACE_Y`). Seats face the centre
-  table; turn order still runs right (next) then left (previous) then back to the viewer.
-- Layout constants and pure placement helpers live in `apps/web/src/lib/tableLayout.ts`
-  (`TABLE_HALF`, `AVATAR_DISTANCE`, `rowPlacements`, etc.) and are shared by `Table3D`,
-  `TableHand3D` and `tableSequence`.
+- The 3D table is a human-scale **square** mahjong table (`TABLE_HALF = 1.05`, tabletop surface
+  `TABLE_SURFACE_Y = 0.94`) with a rounded dark-timber frame, inset jade felt, apron, four legs and a
+  subtle rug/contact-shadow stage. Seats occupy three cardinal sides: viewer at bottom (+Z), next on
+  the right (+X), previous on the left (-X); the top (-Z) side is empty. Hands, discards, melds,
+  bonuses and the wall ring scale by `TABLE_LAYOUT_SCALE` and run along the square sides.
+- Opponent avatars are **seated** using the rig's built-in `sit_table_idle` clip (`RocketboxAvatar3D`
+  `seated` prop) with chairs aligned behind them. They are scaled `AVATAR_SCALE = 1.3` at
+  `AVATAR_DISTANCE = TABLE_HALF + 0.06`, so pelvises rest on the jade chair cushions, knees/feet fit
+  under the tabletop, hands rest near the table edge and chests stay above/clear of the tabletop.
+  Reaction face/upper-body layers still play while lower-body gesture bones are filtered in seated
+  mode. Chairs use dark timber frames, jade cushions and subtle brass caps.
+- The camera sits at a seated eye-level viewpoint (`[0, 2.05, 3.0]` looking at `[0, 0.82, -0.08]`)
+  with a responsive pullback/wider FOV on narrow portrait canvases; OrbitControls zoom/pan remain.
+- Layout constants and pure placement helpers live in `apps/web/src/lib/tableLayout.ts`;
+  furniture components live in `TableFurniture3D.tsx` and are shared by `Table3D`, `TableHand3D`
+  and `tableSequence`.
 - Quality settings scale device pixel ratio, antialiasing and LOD for phones. A WebGL probe falls
   back to the 2D table automatically; the player can also force 2D in settings.
 

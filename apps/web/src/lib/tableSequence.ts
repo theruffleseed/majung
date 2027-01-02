@@ -2,6 +2,14 @@ import type { GameEvent, Seat, TileKind } from "@maju-ng/mahjong-engine";
 import { relativeSeat } from "./gameText";
 import { TABLE_SURFACE_Y } from "./hand3d";
 import {
+  TABLE_LAYOUT_SCALE,
+  WALL_ANIMATION_ARC,
+  WALL_ANIMATION_ARC_MELD,
+  WALL_ANIMATION_ARC_SMALL,
+  WALL_CELL_STEP,
+  WALL_LAYER_OFFSET,
+} from "./tableLayout";
+import {
   BONUS_RADIAL,
   BONUS_TANGENT,
   DISCARD_COLUMN_STEP,
@@ -39,8 +47,8 @@ function buildWallSlots(): WallSlot[] {
     for (let layer = 0; layer < 2; layer++) {
       slots.push({
         index: slots.length,
-        x: (cx - 2.5) * 0.36,
-        z: (cz - 2.5) * 0.36,
+        x: (cx - 2.5) * WALL_CELL_STEP,
+        z: (cz - 2.5) * WALL_CELL_STEP,
         layer,
       });
     }
@@ -52,7 +60,7 @@ export const WALL_SLOTS: readonly WallSlot[] = buildWallSlots();
 
 export function wallSlotPosition(index: number): [number, number, number] {
   const slot = WALL_SLOTS[Math.max(0, Math.min(WALL_SLOTS.length - 1, index))]!;
-  return [slot.x, TABLE_SURFACE_Y + slot.layer * 0.07, slot.z];
+  return [slot.x, TABLE_SURFACE_Y + slot.layer * WALL_LAYER_OFFSET, slot.z];
 }
 
 export type GlobalSeatFrame = SquareSeatFrame;
@@ -71,15 +79,15 @@ function seatAnchor(rel: number, radial: number, tangent: number, y: number): [n
 }
 
 export function handAnchor(rel: number): [number, number, number] {
-  return seatAnchor(rel, HAND_ROW_RADIAL, 0, TABLE_SURFACE_Y + 0.35);
+  return seatAnchor(rel, HAND_ROW_RADIAL, 0, TABLE_SURFACE_Y + 0.35 * TABLE_LAYOUT_SCALE);
 }
 
 export function meldAnchor(rel: number): [number, number, number] {
-  return seatAnchor(rel, MELD_ROW_RADIAL, 0, TABLE_SURFACE_Y + 0.25);
+  return seatAnchor(rel, MELD_ROW_RADIAL, 0, TABLE_SURFACE_Y + 0.25 * TABLE_LAYOUT_SCALE);
 }
 
 export function bonusAnchor(rel: number): [number, number, number] {
-  return seatAnchor(rel, BONUS_RADIAL, BONUS_TANGENT, TABLE_SURFACE_Y + 0.45);
+  return seatAnchor(rel, BONUS_RADIAL, BONUS_TANGENT, TABLE_SURFACE_Y + 0.45 * TABLE_LAYOUT_SCALE);
 }
 
 export function discardSlotPosition(rel: number, discardIndex: number): [number, number, number] {
@@ -181,7 +189,7 @@ function buildAnimations(events: readonly GameEvent[], input: SequenceInput, hea
         start: wallSlotPosition(slot),
         end: handAnchor(rel),
         durationMs: 220,
-        arc: 0.7,
+        arc: WALL_ANIMATION_ARC,
       });
       continue;
     }
@@ -198,7 +206,7 @@ function buildAnimations(events: readonly GameEvent[], input: SequenceInput, hea
         start: wallSlotPosition(slot),
         end: handAnchor(rel),
         durationMs: 220,
-        arc: 0.7,
+        arc: WALL_ANIMATION_ARC,
       });
       continue;
     }
@@ -214,7 +222,7 @@ function buildAnimations(events: readonly GameEvent[], input: SequenceInput, hea
           start: handAnchor(rel),
           end: bonusAnchor(rel),
           durationMs: 260,
-          arc: 0.4,
+          arc: WALL_ANIMATION_ARC_SMALL,
         });
       }
       continue;
@@ -231,7 +239,7 @@ function buildAnimations(events: readonly GameEvent[], input: SequenceInput, hea
           start: handAnchor(rel),
           end: discardSlotPosition(rel, discardIndexFor(seat)),
           durationMs: 300,
-          arc: 0.55,
+          arc: WALL_ANIMATION_ARC_SMALL,
         });
       }
       continue;
@@ -262,7 +270,7 @@ function buildAnimations(events: readonly GameEvent[], input: SequenceInput, hea
               start: discardSlotPosition(relativeSeat(input.viewer, discarder), discardIndexFor(discarder)),
               end: meldAnchor(rel),
               durationMs: 380,
-              arc: 0.55,
+              arc: WALL_ANIMATION_ARC_SMALL,
             });
           }
           continue;
@@ -279,7 +287,7 @@ function buildAnimations(events: readonly GameEvent[], input: SequenceInput, hea
           start: discardSlotPosition(relativeSeat(input.viewer, discarder), discardIndexFor(discarder)),
           end: handAnchor(rel),
           durationMs: 320,
-          arc: 0.5,
+          arc: WALL_ANIMATION_ARC_MELD,
         });
       }
       continue;
@@ -304,7 +312,7 @@ function buildAnimations(events: readonly GameEvent[], input: SequenceInput, hea
           : handAnchor(rel),
         end: meldAnchor(rel),
         durationMs: 360,
-        arc: 0.5,
+        arc: WALL_ANIMATION_ARC_MELD,
       });
     }
   }

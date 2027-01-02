@@ -6,7 +6,11 @@ import * as THREE from "three";
 import type { TileKind } from "@maju-ng/shared-types";
 import {
   HAND_DISCARD_RADIUS,
+  HAND_DRAG_MAX_RADIUS,
+  HAND_DRAG_PLANE_OFFSET,
   HAND_DRAG_THRESHOLD_PX,
+  HAND_LIFT_DRAGGED,
+  HAND_LIFT_SELECTED,
   handInteractionReducer,
   initialHandInteraction,
   reconcileVisualHand,
@@ -18,9 +22,11 @@ import {
 import {
   HAND_ROW_RADIAL,
   HAND_TILE_DEPTH,
+  HAND_TILE_HEIGHT,
   HAND_TILE_WIDTH,
   OPPONENT_HAND_RADIAL,
   OPPONENT_HAND_TILE_DEPTH,
+  OPPONENT_HAND_TILE_HEIGHT,
   OPPONENT_HAND_TILE_WIDTH,
   rowPlacements,
   seatFrame,
@@ -30,7 +36,7 @@ import { playHaptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { TableTile } from "./TableTile3D";
 
-const HAND_DRAG_PLANE_Y = TABLE_SURFACE_Y + 0.12;
+const HAND_DRAG_PLANE_Y = TABLE_SURFACE_Y + HAND_DRAG_PLANE_OFFSET;
 
 function useVisualHand(handNumber: number, tiles: TileKind[]): VisualTile[] {
   const stateRef = useRef<{ handNumber: number; key: string; tiles: VisualTile[]; nextId: number }>({
@@ -163,7 +169,7 @@ export function ConcealedHand3D({
       const hit = new THREE.Vector3();
       if (!raycaster.ray.intersectPlane(dragPlane, hit)) return null;
       const dist = Math.hypot(hit.x, hit.z);
-      const maxRadius = 3.45;
+      const maxRadius = HAND_DRAG_MAX_RADIUS;
       if (dist > maxRadius) {
         const scale = maxRadius / dist;
         hit.x *= scale;
@@ -306,8 +312,8 @@ export function ConcealedHand3D({
   return (
     <group>
       {isDragging ? (
-        <mesh position={[0, TABLE_SURFACE_Y + 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[HAND_DISCARD_RADIUS - 0.2, HAND_DISCARD_RADIUS, 48]} />
+        <mesh position={[0, TABLE_SURFACE_Y + 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[HAND_DISCARD_RADIUS * 0.88, HAND_DISCARD_RADIUS, 48]} />
           <meshBasicMaterial color={interaction.overTarget ? "#e6c85a" : "#3d8a7e"} transparent opacity={0.55} side={THREE.DoubleSide} />
         </mesh>
       ) : null}
@@ -319,7 +325,7 @@ export function ConcealedHand3D({
         const blocked = !canDiscard || forbidden.includes(entry.tile);
         const x = dragged && dragPosition ? dragPosition.x : placement.x;
         const z = dragged && dragPosition ? dragPosition.z : placement.z;
-        const y = TABLE_SURFACE_Y + (dragged ? 0.2 : selected ? 0.1 : 0);
+        const y = TABLE_SURFACE_Y + (dragged ? HAND_LIFT_DRAGGED : selected ? HAND_LIFT_SELECTED : 0);
         const dimmed = blocked || (interaction.phase !== "idle" && !selected);
         return (
           <group
@@ -333,6 +339,7 @@ export function ConcealedHand3D({
               position={[0, 0, 0]}
               width={HAND_TILE_WIDTH}
               depth={HAND_TILE_DEPTH}
+              height={HAND_TILE_HEIGHT}
               lifted={selected}
               dimmed={dimmed}
               selected={selected && !blocked}
@@ -366,6 +373,7 @@ export function OpponentHandBacks({
           rotationY={placement.rotationY}
           width={OPPONENT_HAND_TILE_WIDTH}
           depth={OPPONENT_HAND_TILE_DEPTH}
+          height={OPPONENT_HAND_TILE_HEIGHT}
           faceDown
         />
       ))}

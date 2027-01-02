@@ -14,6 +14,8 @@ export interface Avatar3DProps {
   clip?: AvatarClipId;
   /** Expressive reaction layer (facial blendshapes + procedural gesture/dance). */
   performance?: AvatarPerformanceCue;
+  /** Seated table pose using the built-in sit_table_idle clip. */
+  seated?: boolean;
   /** False pauses all avatar animation and clears expressive layers. */
   animationsEnabled?: boolean;
   physics?: AvatarPhysicsSettings;

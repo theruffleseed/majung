@@ -6,6 +6,14 @@ import * as THREE from "three";
 import type { ClientGameState, Seat } from "@maju-ng/shared-types";
 import { TABLE_SURFACE_Y } from "@/lib/hand3d";
 import {
+  TABLE_LAYOUT_SCALE,
+  WALL_LAYER_OFFSET,
+  WALL_MARKER_RADIUS,
+  WALL_TILE_DEPTH,
+  WALL_TILE_HEIGHT,
+  WALL_TILE_WIDTH,
+} from "@/lib/tableLayout";
+import {
   reconcileSequence,
   WALL_CAPACITY,
   WALL_SLOTS,
@@ -18,7 +26,7 @@ import { TableTile } from "./TableTile3D";
 function WallMarker({ position, color }: { position: [number, number, number]; color: string }) {
   return (
     <mesh position={[position[0], TABLE_SURFACE_Y + 0.006, position[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.25, 0.31, 24]} />
+      <ringGeometry args={[WALL_MARKER_RADIUS * 0.8, WALL_MARKER_RADIUS, 24]} />
       <meshBasicMaterial color={color} transparent opacity={0.9} side={THREE.DoubleSide} />
     </mesh>
   );
@@ -33,9 +41,10 @@ function TableWall({ headRemoved, tailRemoved }: { headRemoved: number; tailRemo
       {slots.map((slot) => (
         <TableTile
           key={slot.index}
-          position={[slot.x, TABLE_SURFACE_Y + slot.layer * 0.07, slot.z]}
-          width={0.3}
-          depth={0.4}
+          position={[slot.x, TABLE_SURFACE_Y + slot.layer * WALL_LAYER_OFFSET, slot.z]}
+          width={WALL_TILE_WIDTH}
+          depth={WALL_TILE_DEPTH}
+          height={WALL_TILE_HEIGHT}
           faceDown
         />
       ))}
@@ -54,7 +63,7 @@ function ghostTransform(animation: TableAnimation, index: number, t: number) {
   const length = Math.hypot(dx, dz) || 1;
   const perpX = -dz / length;
   const perpZ = dx / length;
-  const spread = animation.kind === "meld" ? 0.24 : 0;
+  const spread = animation.kind === "meld" ? 0.24 * TABLE_LAYOUT_SCALE : 0;
   const offset = (index - (count - 1) / 2) * spread;
   const x = sx + dx * t + perpX * offset;
   const z = sz + dz * t + perpZ * offset;
@@ -175,8 +184,9 @@ export function TableSequence({
                 <TableTile
                   kind={tile}
                   position={[0, 0, 0]}
-                  width={active.kind === "meld" ? 0.26 : 0.3}
-                  depth={active.kind === "meld" ? 0.36 : 0.4}
+                  width={(active.kind === "meld" ? 0.26 : 0.3) * TABLE_LAYOUT_SCALE}
+                  depth={(active.kind === "meld" ? 0.36 : 0.4) * TABLE_LAYOUT_SCALE}
+                  height={WALL_TILE_HEIGHT}
                   faceDown={active.faceDown}
                 />
               </group>

@@ -45,3 +45,10 @@
 2. Add `seated` base clip support in `RocketboxAvatar3D` (use `sit_table_idle`, filter lower-body gesture offsets, keep expressions/reactions).
 3. Rebuild table/chairs/floor/lighting and camera/OrbitControls in `Table3D`.
 4. Verify desktop + mobile portrait/landscape screenshots, all three viewer seats, touch tap/drag and tests/build.
+
+## Delivered
+
+- Rebuilt the scene in `TableFurniture3D.tsx` (rounded timber table, jade felt, apron/legs, chairs, rug and soft contact shadows) and `Table3D.tsx` (seated camera, lighting, chairs, seated opponent avatars).
+- Added `seated` support to `RocketboxAvatar3D` using the existing `sit_table_idle` clip and lower-body filtering for gestures; no second avatar renderer was created.
+- Rescaled the whole table/tile layout around a consistent human-scale table (`tableLayout.ts`, `tableHand3D`/`TableSequence3D`/`tableSequence` constants) while preserving all tile interactions, wall/meld/discard animations and privacy.
+- Updated `tests/tableLayout.test.ts`; web tests **63/63** pass, typecheck passes, production build passes, desktop/mobile screenshots and mobile touch tap/drag tests pass.

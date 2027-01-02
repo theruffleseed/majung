@@ -6,17 +6,21 @@ import {
   AVATAR_DISTANCE,
   AVATAR_SCALE,
   AVATAR_SIDE_OFFSET,
-  BONUS_RADIAL,
-  BONUS_TANGENT,
+  CHAIR_CUSHION_TOP,
+  CHAIR_SEAT_HEIGHT,
   DISCARD_COLUMNS,
   DISCARD_TILE_DEPTH,
   DISCARD_TILE_WIDTH,
+  HAND_ROW_RADIAL,
   HAND_TILE_DEPTH,
   HAND_TILE_WIDTH,
   MELD_ROW_RADIAL,
   OPPONENT_HAND_RADIAL,
-  OPPONENT_HAND_TILE_DEPTH,
   OPPONENT_HAND_TILE_WIDTH,
+  SEATED_HANDS_FORWARD,
+  SEATED_HANDS_Y,
+  SEATED_HEAD_Y,
+  SEATED_PELVIS_Y,
   TABLE_HALF,
   TABLE_SIDE,
   rowPlacements,
@@ -44,19 +48,27 @@ test("square table has three cardinal occupied sides and one empty side", () => 
   assert.equal(sides.size, 3);
 });
 
-test("avatars are scaled realistically on the sides with chests and bodies above/clear of the table", () => {
-  assert.ok(AVATAR_SCALE >= 1.6, "avatars are enlarged relative to the table");
-  assert.ok(AVATAR_DISTANCE > TABLE_HALF + 0.5, "avatar centres stand clear of the table edge");
+test("seated avatars and chairs have human-scale proportions around the table", () => {
+  assert.ok(TABLE_SURFACE_Y > 0.6, "tabletop is raised off the floor");
+  assert.ok(TABLE_SURFACE_Y < SEATED_HEAD_Y * AVATAR_SCALE, "seated head rises above tabletop");
+  assert.ok(SEATED_HANDS_Y * AVATAR_SCALE >= TABLE_SURFACE_Y - 0.08, "hands rest near the tabletop");
+  assert.ok(SEATED_PELVIS_Y * AVATAR_SCALE > CHAIR_CUSHION_TOP, "pelvis sits above chair cushion");
+  assert.ok(CHAIR_CUSHION_TOP > CHAIR_SEAT_HEIGHT, "cushion sits on chair seat");
+  assert.ok(AVATAR_CHEST_HEIGHT * AVATAR_SCALE > TABLE_SURFACE_Y, "chest stays above the tabletop");
+  // Avatar root is just outside the table edge, with hands reaching inside the table footprint.
+  assert.ok(AVATAR_DISTANCE > TABLE_HALF);
   assert.equal(AVATAR_DISTANCE, TABLE_HALF + AVATAR_SIDE_OFFSET);
-  assert.ok(AVATAR_CHEST_HEIGHT * AVATAR_SCALE > TABLE_SURFACE_Y + 1, "chest stays above the tabletop");
-  // Table side is modest compared with the enlarged avatar height (1.7m-class rig).
-  assert.ok((1.7 * AVATAR_SCALE) / TABLE_SIDE > 0.45);
+  assert.ok(AVATAR_SIDE_OFFSET > 0 && AVATAR_SIDE_OFFSET < 0.2, "seated close to the table edge");
+  assert.ok(AVATAR_DISTANCE - SEATED_HANDS_FORWARD * AVATAR_SCALE < TABLE_HALF, "hands reach onto tabletop");
+  assert.ok(AVATAR_DISTANCE - SEATED_HANDS_FORWARD * AVATAR_SCALE > TABLE_HALF * 0.7, "hands stay near table edge");
+  // Seated head height is comparable to the square table side, not a giant platform.
+  assert.ok((SEATED_HEAD_Y * AVATAR_SCALE) / TABLE_SIDE > 0.5);
 });
 
 test("hand rows, discard piles, melds and bonuses fit on the square table sides", () => {
-  const handRow = rowPlacements(14, seatFrame(0), 2.11, HAND_TILE_WIDTH);
+  const handRow = rowPlacements(14, seatFrame(0), HAND_ROW_RADIAL, HAND_TILE_WIDTH);
   assert.equal(handRow.length, 14);
-  assert.ok(handRow.every((p) => Math.abs(p.z - 2.11) < 1e-9));
+  assert.ok(handRow.every((p) => Math.abs(p.z - HAND_ROW_RADIAL) < 1e-9));
   assert.ok(handRow.every((p) => Math.abs(p.x) + HAND_TILE_WIDTH / 2 <= TABLE_HALF));
   for (const rel of [1, 2] as const) {
     const backs = rowPlacements(13, seatFrame(rel), OPPONENT_HAND_RADIAL, OPPONENT_HAND_TILE_WIDTH);

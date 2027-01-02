@@ -39,6 +39,14 @@ import type { Avatar3DProps } from "./Avatar3DTypes";
 
 const ASSET_BASE = "/avatars/rocketbox";
 const CLIP_BASE = "/avatars/rocketbox/animations";
+const SEATED_CLIP = "sit_table_idle";
+const SEATED_STATIC_BONES = new Set([
+  "Bip01 Pelvis",
+  "Bip01 L Thigh",
+  "Bip01 R Thigh",
+  "Bip01 L Calf",
+  "Bip01 R Calf",
+]);
 const CLIPS: Record<AvatarClipId, string> = {
   idle: "idle_breathe",
   thinking: "listen",
@@ -366,6 +374,7 @@ function applyGestureRig(
   energy: number,
   euler: THREE.Euler,
   delta: THREE.Quaternion,
+  seated = false,
 ): void {
   if (rig.avatar !== avatar || rig.bones.length !== GESTURE_BONE_NAMES.length) {
     rig.avatar = avatar;
@@ -375,7 +384,9 @@ function applyGestureRig(
   for (let index = 0; index < rig.bones.length; index++) {
     const bone = rig.bones[index];
     if (!bone) continue;
-    const rotation = sample.bones[GESTURE_BONE_NAMES[index]!]!;
+    const boneName = GESTURE_BONE_NAMES[index]!;
+    if (seated && SEATED_STATIC_BONES.has(boneName)) continue;
+    const rotation = sample.bones[boneName]!;
     if (rotation[0] === 0 && rotation[1] === 0 && rotation[2] === 0) continue;
     let base = rig.bases.get(bone);
     if (!base) {
@@ -405,6 +416,7 @@ export function RocketboxAvatar3D({
   modelId,
   clip = "idle",
   performance,
+  seated = false,
   animationsEnabled = true,
   physics,
   reducedMotion = false,
@@ -675,7 +687,7 @@ export function RocketboxAvatar3D({
 
   // Switch the shared Rocketbox animation clip when gameplay/reaction state changes.
   useEffect(() => {
-    clipRef.current = effectiveClip;
+    clipRef.current = seated ? "idle" : effectiveClip;
     reducedRef.current = reducedMotion;
     const mainAnimator = animatorRef.current;
     const clips = clipsRef.current;
@@ -683,26 +695,28 @@ export function RocketboxAvatar3D({
     if (!loaded || !mainAnimator || !clips || !mainAvatar) return;
 
     const applyClip = (animator: AvatarAnimator, current: RocketboxAvatar, clipId: AvatarClipId) => {
-      const name = CLIPS[clipId] ?? CLIPS.idle;
+      const name = seated ? SEATED_CLIP : CLIPS[clipId] ?? CLIPS.idle;
       const target = clips.clipFor(name, current);
       if (!target) return;
-      const idle = clips.clipFor(CLIPS.idle, current);
+      const idle = clips.clipFor(seated ? SEATED_CLIP : CLIPS.idle, current);
       if (motionDisabled) {
         animator.resume();
-        if (idle) animator.play(idle, { fade: 0, restart: true });
+        if (idle) animator.play(idle, { fade: 0, loop: true, restart: true });
         animator.update(0);
         animator.pause();
         return;
       }
       animator.resume();
-      if (ONE_SHOT.has(clipId) && idle && target !== idle) {
+      if (!seated && ONE_SHOT.has(clipId) && idle && target !== idle) {
         animator.play(target, { fade: 0.25, loop: false, then: idle, restart: true });
       } else {
-        animator.play(target, { fade: 0.35, restart: true });
+        animator.play(target, { fade: 0.35, loop: true, restart: true });
       }
     };
 
-    const key = `${effectiveClip}:${motionDisabled ? "still" : "move"}:${performance?.instanceId ?? "base"}`;
+    const key = seated
+      ? `seated:${motionDisabled ? "still" : "move"}`
+      : `${effectiveClip}:${motionDisabled ? "still" : "move"}:${performance?.instanceId ?? "base"}`;
     const needMain = appliedClipRef.current !== key;
     const needBase = Boolean(activeBase && baseClipRef.current !== key);
     if (!needMain && !needBase) return;
@@ -714,7 +728,7 @@ export function RocketboxAvatar3D({
       baseClipRef.current = key;
       applyClip(activeBase.animator, activeBase.avatar, effectiveClip);
     }
-  }, [clip, effectiveClip, performance?.instanceId, loaded, motionDisabled, activeBase]);
+  }, [clip, effectiveClip, performance?.instanceId, loaded, motionDisabled, activeBase, seated]);
 
   // Apply the local clothing preset to the photographic skin body.
   useEffect(() => {
@@ -833,6 +847,7 @@ export function RocketboxAvatar3D({
           activePerformance.energy,
           gestureEulerRef.current,
           gestureDeltaRef.current,
+          seated,
         );
       }
       if (currentBase) {
@@ -846,6 +861,7 @@ export function RocketboxAvatar3D({
           activePerformance.energy,
           gestureEulerRef.current,
           gestureDeltaRef.current,
+          seated,
         );
       }
     } else {
@@ -857,7 +873,7 @@ export function RocketboxAvatar3D({
     const deform = currentBase?.deform ?? null;
     if (!rig || !deform || !physicsOn) return;
 
-    const swayClip = performance?.clip ?? clip;
+    const swayClip = seated ? "idle" : performance?.clip ?? clip;
     if (rig.lastClip !== swayClip) {
       rig.lastClip = swayClip;
       rig.clipTime = 0;
