@@ -20,7 +20,9 @@ import {
   applyOutfit,
   disposeOutfitSurface,
   loadSkinTextureSet,
+  prepareNeckFiller,
   prepareOutfitSurface,
+  type NeckFiller,
   type OutfitSurface,
   type SkinKind,
   type SkinTextureSet,
@@ -318,6 +320,7 @@ interface BaseBody {
   avatar: RocketboxAvatar;
   animator: AvatarAnimator;
   surface: OutfitSurface;
+  neck: NeckFiller | null;
   deform: ChestDeform | null;
 }
 
@@ -484,16 +487,19 @@ export function RocketboxAvatar3D({
           mesh.castShadow = false;
           mesh.receiveShadow = false;
           mesh.frustumCulled = false;
-          mesh.visible = mesh === body;
+          mesh.visible = false;
         }
+        body.visible = true;
         surface = prepareOutfitSurface(baseAvatar, skinMaps, skinHexRef.current, skinKind === "male");
         if (!surface) throw new Error("Outfit base has no usable body surface");
+        const neck = prepareNeckFiller(baseAvatar, skinKind, skinHexRef.current);
+        if (neck) neck.mesh.visible = true;
         const deform = prepareChestDeform(baseAvatar);
         const animator = new AvatarAnimator(baseAvatar, { fade: 0.35 });
         baseAvatar.scene.visible = false;
         appliedClipRef.current = null;
         baseClipRef.current = null;
-        const next: BaseBody = { kind: skinKind, avatar: baseAvatar, animator, surface, deform };
+        const next: BaseBody = { kind: skinKind, avatar: baseAvatar, animator, surface, neck, deform };
         baseRef.current = next;
         setBase(next);
       } catch (error) {
@@ -514,6 +520,7 @@ export function RocketboxAvatar3D({
         current.animator.dispose();
         if (current.deform) restoreDeform(current.deform);
         disposeOutfitSurface(current.surface);
+        current.neck?.material.dispose();
         current.avatar.dispose();
       }
     };
@@ -565,6 +572,7 @@ export function RocketboxAvatar3D({
   // Apply the local clothing preset to the photographic skin body.
   useEffect(() => {
     if (!activeBase) return;
+    if (activeBase.neck) activeBase.neck.material.color.set(skinHex);
     applyOutfit(activeBase.surface, outfitStyleForCondition(condition), skinHex);
   }, [activeBase, condition, skinHex]);
 

@@ -115,6 +115,136 @@ export async function loadSkinTextureSet(kind: SkinKind, signal?: AbortSignal): 
   }
 }
 
+export interface NeckFiller {
+  mesh: THREE.SkinnedMesh;
+  material: THREE.MeshStandardMaterial;
+}
+
+/** Removes disconnected leftover swimwear shells from the base body. */
+function stripSwimwearShells(mesh: THREE.SkinnedMesh, kind: SkinKind): void {
+  if (kind === "male") return;
+  const geometry = mesh.geometry as THREE.BufferGeometry;
+  const posAttr = geometry.getAttribute("position");
+  const uvAttr = geometry.getAttribute("uv");
+  const indexAttr = geometry.getIndex();
+  if (!posAttr || !indexAttr || !uvAttr) return;
+  const count = posAttr.count;
+  const parent = new Int32Array(count);
+  for (let i = 0; i < count; i++) parent[i] = i;
+  const find = (x: number): number => {
+    let root = x;
+    while (parent[root] !== root) root = parent[root]!;
+    while (parent[x] !== root) {
+      const next = parent[x]!;
+      parent[x] = root;
+      x = next;
+    }
+    return root;
+  };
+  const union = (a: number, b: number): void => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+  for (let i = 0; i < indexAttr.count; i += 3) {
+    const a = indexAttr.getX(i);
+    const b = indexAttr.getX(i + 1);
+    const c = indexAttr.getX(i + 2);
+    union(a, b);
+    union(b, c);
+  }
+  const stats = new Map<number, { verts: number; minY: number; maxY: number; minV: number; maxV: number }>();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    const root = find(i);
+    let entry = stats.get(root);
+    if (!entry) {
+      entry = { verts: 0, minY: Infinity, maxY: -Infinity, minV: Infinity, maxV: -Infinity };
+      stats.set(root, entry);
+    }
+    mesh.getVertexPosition(i, v);
+    entry.verts++;
+    entry.minY = Math.min(entry.minY, v.y);
+    entry.maxY = Math.max(entry.maxY, v.y);
+    const uvV = uvAttr.getY(i);
+    entry.minV = Math.min(entry.minV, uvV);
+    entry.maxV = Math.max(entry.maxV, uvV);
+  }
+  const removed = new Set<number>();
+  for (const [root, entry] of stats) {
+    const neckLoop =
+      entry.verts >= 80 && entry.verts <= 200 && entry.minY > 1.33 && entry.maxY < 1.52 && entry.minV > 0.75 && entry.maxV < 0.86;
+    const tiePiece =
+      entry.verts <= 50 && entry.minV > 0.75 && entry.minY > 1.15 && entry.maxY < 1.3;
+    if (neckLoop || tiePiece) removed.add(root);
+  }
+  if (removed.size === 0) return;
+  const kept: number[] = [];
+  for (let i = 0; i < indexAttr.count; i += 3) {
+    const a = indexAttr.getX(i);
+    const b = indexAttr.getX(i + 1);
+    const c = indexAttr.getX(i + 2);
+    if (!removed.has(find(a)) && !removed.has(find(b)) && !removed.has(find(c))) kept.push(a, b, c);
+  }
+  geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(kept), 1));
+}
+
+/**
+ * The studio skinship base body has a collar opening that was filled by its
+ * original head. Keep just the low neck/collar triangles from that head as a
+ * skinned skin filler so swapping in another preset's head never leaves holes.
+ */
+export function prepareNeckFiller(
+  avatar: RocketboxAvatar,
+  kind: SkinKind,
+  skinHex: string,
+): NeckFiller | null {
+  const head = avatar.skinnedMeshes.find((candidate) => {
+    const materials = Array.isArray(candidate.material) ? candidate.material : [candidate.material];
+    return materials.some((material) => /head/i.test(material?.name ?? ""));
+  });
+  if (!head) return null;
+  const geometry = head.geometry as THREE.BufferGeometry;
+  const posAttr = geometry.getAttribute("position");
+  const indexAttr = geometry.getIndex();
+  if (!posAttr || !indexAttr) return null;
+  avatar.scene.updateMatrixWorld(true);
+  const neck = avatar.getBone("Bip01 Neck");
+  let neckY = kind === "male" ? 1.52 : 1.45;
+  if (neck) {
+    const p = new THREE.Vector3();
+    neck.getWorldPosition(p);
+    avatar.scene.worldToLocal(p);
+    neckY = p.y;
+  }
+  const cut = neckY + (kind === "male" ? 0.03 : 0.04);
+  const count = posAttr.count;
+  const restY = new Float32Array(count);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    head.getVertexPosition(i, v);
+    restY[i] = v.y;
+  }
+  const kept: number[] = [];
+  for (let i = 0; i < indexAttr.count; i += 3) {
+    const a = indexAttr.getX(i);
+    const b = indexAttr.getX(i + 1);
+    const c = indexAttr.getX(i + 2);
+    if (Math.max(restY[a]!, restY[b]!, restY[c]!) <= cut) kept.push(a, b, c);
+  }
+  if (kept.length === 0) return null;
+  geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(kept), 1));
+  const material = new THREE.MeshStandardMaterial({
+    name: "neck_fill",
+    color: skinHex,
+    roughness: 0.68,
+    metalness: 0,
+    envMapIntensity: 0.65,
+  });
+  head.material = material;
+  return { mesh: head, material };
+}
+
 export interface OutfitSurface {
   mesh: THREE.SkinnedMesh;
   originalMaterial: THREE.Material | THREE.Material[];
@@ -164,13 +294,13 @@ export function prepareOutfitSurface(
 ): OutfitSurface | null {
   const mesh = bodyMesh(avatar);
   if (!mesh) return null;
+  avatar.scene.updateMatrixWorld(true);
+  mesh.skeleton?.update();
+  stripSwimwearShells(mesh, masculine ? "male" : "female");
   const geometry = mesh.geometry as THREE.BufferGeometry;
   const attr = geometry.getAttribute("position") as THREE.BufferAttribute | undefined;
   const uvAttr = geometry.getAttribute("uv") as THREE.BufferAttribute | undefined;
   if (!attr || !uvAttr || attr.count < 50) return null;
-
-  avatar.scene.updateMatrixWorld(true);
-  mesh.skeleton?.update();
   const count = attr.count;
   const rest = new Float32Array(count * 3);
   const uvs = new Float32Array(count * 2);
@@ -354,13 +484,14 @@ export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyl
             data[offset + 1] = sg;
             data[offset + 2] = sb;
           } else {
-            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-            const baseLum =
-              0.299 * source.average[0] + 0.587 * source.average[1] + 0.114 * source.average[2];
-            const ratio = 0.55 + 0.45 * (lum / baseLum);
-            data[offset] = clamp(skin[0] * ratio, 0, 255);
-            data[offset + 1] = clamp(skin[1] * ratio, 0, 255);
-            data[offset + 2] = clamp(skin[2] * ratio, 0, 255);
+            // Retain photographic skin detail and local colour variation while
+            // shifting the overall tone to match the selected avatar's head.
+            const rr = clamp(r / source.average[0], 0.25, 1.75);
+            const gr = clamp(g / source.average[1], 0.25, 1.75);
+            const br = clamp(b / source.average[2], 0.25, 1.75);
+            data[offset] = clamp(skin[0] * rr, 0, 255);
+            data[offset + 1] = clamp(skin[1] * gr, 0, 255);
+            data[offset + 2] = clamp(skin[2] * br, 0, 255);
           }
         } else {
           data[offset] = sr;
@@ -436,9 +567,11 @@ export function applyOutfit(surface: OutfitSurface, style: OutfitStyle, skinHex:
     name: `outfit_${style}`,
     map: texture,
     normalMap: surface.skinMaps.normalTexture,
+    normalScale: new THREE.Vector2(1.3, 1.3),
     roughnessMap: surface.skinMaps.roughnessTexture,
-    roughness: 1,
+    roughness: 0.72,
     metalness: 0,
+    envMapIntensity: 0.8,
   });
   surface.mesh.material = material;
   surface.material = material;

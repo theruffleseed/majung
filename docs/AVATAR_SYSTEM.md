@@ -127,13 +127,23 @@ figure.
   `Sports_Male_01` (same 80-bone rig and bone positions, so both animate in lockstep). That body
   has real exposed-skin geometry instead of recoloured shirt/jeans geometry. Its cleaned
   2048px photographic skin colour, normal and roughness maps are loaded from
-  `/avatars/rocketbox/outfit/` and retinted to the selected preset's skin tone.
+  `/avatars/rocketbox/outfit/` and retinted with per-channel detail preservation to match the
+  selected preset's skin tone.
+- Disconnected leftover swimwear shells (the original halter neck loop and side/back tie strips)
+  are filtered out of the base body geometry at load, and the base head's low neck/collar
+  triangles are kept as a skinned skin filler under the selected head so no gaps or background
+  show through at the collar, shoulders or chest. Those were the sources of clipping and
+  "missing polygon" artifacts when switching heads or animating arms.
 - Outfit albedo is painted on-device at 2048px over the base body's UV surface: tank top, bra,
   sports bra, briefs and bikini shapes are evaluated from bind-pose coordinates, with woven cloth
-  variation and matching trim. The same base body receives the NatuPy chest deformation, so the
-  clothes and skin move together. Normal/roughness maps stay shared, generated textures are
-  disposed when the avatar unloads or changes style, and the procedural avatar uses the same
-  palette on its primitive geometry.
+  variation and matching trim. Bra/sports straps are narrow continuous bands over the shoulder
+  and down the back. The same base body receives the NatuPy chest deformation, so the clothes and
+  skin move together. Normal/roughness maps stay shared, generated textures are disposed when the
+  avatar unloads or changes style, and the procedural avatar uses the same palette on its
+  primitive geometry.
+- The studio preview adds a procedural RoomEnvironment PMREM light probe plus warm key, cool fill
+  and rim lights, with stronger skin normal response and tuned roughness, so skin and fabric show
+  soft specular highlights and less flat shading without any external HDR files.
 - Displacements are visually amplified for the small on-screen character and clamped to the
   model's documented limits; softness and damping are exposed only as the model's documented
   ranges.

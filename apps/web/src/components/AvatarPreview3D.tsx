@@ -10,6 +10,7 @@ import { useGameStore } from "@/lib/store";
 import { hasWebGL } from "@/lib/webgl";
 import { Avatar3D } from "./Avatar3D";
 import { AvatarPreview } from "./AvatarPreview";
+import { StudioEnvironment } from "./StudioEnvironment";
 
 export interface AvatarPreview3DProps {
   avatar: AvatarConfig;
@@ -163,11 +164,12 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPrevie
             });
           }}
         >
-          <ambientLight intensity={0.34} />
-          <hemisphereLight args={["#fff3dd", "#7f918b", 0.82]} />
-          <directionalLight position={[-2.2, 3.4, 3.2]} intensity={2.0} color="#fff2dd" />
-          <directionalLight position={[2.4, 1.6, 1.8]} intensity={0.62} color="#cfe6e0" />
-          <directionalLight position={[0, 2.2, -3.0]} intensity={0.5} color="#f3dcc4" />
+          <StudioEnvironment intensity={0.55} />
+          <ambientLight intensity={0.12} />
+          <hemisphereLight args={["#fff4e2", "#667873", 0.4]} />
+          <directionalLight position={[-2.4, 3.6, 3.2]} intensity={2.35} color="#fff0dc" />
+          <directionalLight position={[2.8, 1.5, 2.2]} intensity={0.55} color="#d6e9f0" />
+          <directionalLight position={[0.4, 2.6, -3.2]} intensity={1.15} color="#ffe3c8" />
           <group position={[0, -0.85, 0]}>
             <Avatar3D
               avatar={avatar}

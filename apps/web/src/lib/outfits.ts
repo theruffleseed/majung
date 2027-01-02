@@ -174,12 +174,12 @@ export function outfitGarmentAt(
           if (dx * dx + dy * dy < 1) color = topPalette.top;
         }
       }
-      const strapX = metrics.chestX * 0.95;
+      const strapX = metrics.chestX * 0.92;
       if (
-        Math.abs(ax - strapX) < 0.016 &&
-        y > metrics.chestY + 0.04 &&
-        y < metrics.shoulderY + 0.055 &&
-        ax < half * 1.1
+        Math.abs(ax - strapX) <= 0.009 &&
+        y > metrics.chestY - 0.06 &&
+        y < metrics.shoulderY + 0.035 &&
+        ax < half * 1.15
       ) {
         color = topPalette.top;
       }
@@ -197,6 +197,14 @@ export function outfitGarmentAt(
         y > metrics.chestY - 0.08 &&
         y < metrics.shoulderY + 0.005 &&
         ax < metrics.armSpan * 0.48
+      ) {
+        color = topPalette.top;
+      }
+      if (
+        Math.abs(ax - metrics.chestX * 0.95) <= 0.011 &&
+        y > metrics.chestY + 0.02 &&
+        y < metrics.shoulderY + 0.035 &&
+        ax < half * 1.15
       ) {
         color = topPalette.top;
       }
