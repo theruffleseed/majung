@@ -11,21 +11,27 @@ import {
   relativeSeat,
   windLabel,
 } from "../src/lib/gameText.ts";
+import { DEFAULT_AVATAR, normalizeAvatarConfig } from "@maju-ng/avatar-system";
 import {
   clearSession,
   clampNextHandSeconds,
   DEFAULT_SETTINGS,
+  deleteSavedOutfit,
   loadPlayerId,
   loadProfile,
+  loadSavedOutfits,
   loadSession,
   loadSettings,
   normalizeRoomInput,
+  saveCharacterOutfit,
   saveProfile,
   saveSession,
   saveSettings,
 } from "../src/lib/storage.ts";
 import { clipSwayDrive, idleSwayDrive } from "../src/lib/swayDrive.ts";
 import {
+  characterColorAt,
+  characterGarmentAt,
   conditionForOutfit,
   OUTFIT_PALETTES,
   OUTFIT_STYLES,
@@ -351,4 +357,149 @@ test("clothing previews map to physics conditions and paint distinct outfits", (
     outfitGarmentAt(0.074, 1.248, 0.1, metrics, "sports", true),
     OUTFIT_PALETTES.light.top,
   );
+});
+
+
+test("Phase 9 storage: legacy profile migration and custom character round trip", () => {
+  installWindow();
+  try {
+    memory.set(
+      "majung.profile.v1",
+      JSON.stringify({
+        name: "  Legacy   Player ",
+        avatar: {
+          model: "Female_Adult_08",
+          body: "curvy",
+          skin: "brown",
+          hairStyle: "long",
+          hairColor: "auburn",
+          topColor: "maroon",
+          bottomColor: "denim",
+          accentColor: "jade",
+          accessory: "earrings",
+          hat: "cap",
+          personality: "elegant",
+        },
+      }),
+    );
+    const migrated = loadProfile();
+    assert.equal(migrated.name, "Legacy Player");
+    assert.equal(migrated.avatar.version, 2);
+    assert.equal(migrated.avatar.appearance?.skinTone, "brown");
+    assert.equal(migrated.avatar.hair?.color, "auburn");
+    assert.equal(migrated.avatar.outfit?.topColor, "maroon");
+    assert.deepEqual(migrated.avatar.accessories, ["earrings", "cap"]);
+    assert.equal(migrated.avatar.personality, "elegant");
+
+    const custom = normalizeAvatarConfig({
+      ...DEFAULT_AVATAR,
+      model: "Male_Adult_08",
+      body: "athletic",
+      bodyParams: { ...DEFAULT_AVATAR.bodyParams!, build: 0.71, shoulders: 0.82 },
+      appearance: { preset: "custom", skinTone: "deep", undertone: "cool", eyeColor: "green", lipColor: "berry" },
+      hair: { style: "short", color: "white", highlights: "teal" },
+      outfit: {
+        category: "sportswear",
+        top: "tank",
+        bottom: "sports_shorts",
+        topColor: "coral",
+        bottomColor: "black",
+        accentColor: "silver",
+        secondaryColor: "jade",
+      },
+      accessories: ["watch", "necklace"],
+    });
+    saveProfile({ name: "Custom", avatar: custom });
+    const restored = loadProfile();
+    assert.deepEqual(restored.avatar, custom);
+    assert.equal(restored.avatar.bodyParams?.build, 0.71);
+    assert.equal(restored.avatar.appearance?.eyeColor, "green");
+    assert.deepEqual(restored.avatar.accessories, ["watch", "necklace"]);
+  } finally {
+    removeWindow();
+  }
+});
+
+test("Phase 9 storage: saved outfits validate, cap and delete cleanly", () => {
+  installWindow();
+  try {
+    assert.deepEqual(loadSavedOutfits(), []);
+    const outfit = normalizeAvatarConfig({ ...DEFAULT_AVATAR, outfit: { ...DEFAULT_AVATAR.outfit!, top: "blouse", bottom: "skirt", topColor: "plum" } }).outfit!;
+    let list = saveCharacterOutfit("  Work look  ", outfit, 1000, "Female_Adult_08");
+    assert.equal(list.length, 1);
+    assert.equal(list[0]?.label, "Work look");
+    assert.equal(list[0]?.outfit.top, "blouse");
+    assert.equal(list[0]?.savedAt, 1000);
+    for (let i = 0; i < 10; i++) {
+      list = saveCharacterOutfit(`Look ${i}`, outfit, 2000 + i, "Female_Adult_08");
+    }
+    assert.equal(list.length, 8);
+    const firstId = list[0]!.id;
+    list = deleteSavedOutfit(firstId);
+    assert.equal(list.length, 7);
+    assert.ok(list.every((entry) => entry.id !== firstId));
+    // Corrupt entries are ignored rather than trusted.
+    memory.set("majung.outfits.v1", JSON.stringify([{ id: "bad", label: "x", outfit: { top: "<script>" } }, null, { nope: true }]));
+    const sanitized = loadSavedOutfits();
+    assert.equal(sanitized.length, 1);
+    assert.equal(sanitized[0]?.outfit.top, "tee");
+  } finally {
+    removeWindow();
+  }
+});
+
+test("Phase 9 character garment painter covers modular outfits with independent colours", () => {
+  const metrics: OutfitMetrics = {
+    armSpan: 0.172,
+    hipY: 0.923,
+    waistY: 1.168,
+    chestY: 1.248,
+    shoulderY: 1.38,
+    neckY: 1.454,
+    kneeY: 0.499,
+    ankleY: 0.1,
+    chestX: 0.074,
+    hipHalf: 0.174,
+    waistHalf: 0.128,
+    chestHalf: 0.188,
+  };
+  const top = [20, 120, 110] as const;
+  const bottom = [40, 50, 60] as const;
+  const accent = [200, 170, 40] as const;
+  const secondary = [230, 220, 200] as const;
+  const look = (overrides: Partial<Parameters<typeof characterGarmentAt>[4]> = {}) => ({
+    category: "everyday",
+    top: "tee",
+    bottom: "jeans",
+    topColor: top,
+    bottomColor: bottom,
+    accentColor: accent,
+    secondaryColor: secondary,
+    ...overrides,
+  });
+  // T-shirt covers torso; bare arm remains skin.
+  assert.deepEqual(characterGarmentAt(0, 1.32, 0.1, metrics, look()), top);
+  assert.equal(characterGarmentAt(0.34, 1.2, 0, metrics, look()), null);
+  // Long-sleeve shirt reaches the forearm; blouse only differs in cut/trim.
+  assert.deepEqual(characterGarmentAt(0.42, 1.19, -0.05, metrics, look({ top: "shirt" })), top);
+  assert.ok(characterGarmentAt(0.52, 1.12, -0.05, metrics, look({ top: "shirt" })) !== null);
+  // Trousers/jeans cover lower legs, shorts stop at mid-thigh, skirt reaches knee.
+  assert.deepEqual(characterGarmentAt(0.1, 0.25, 0.02, metrics, look(), true), bottom);
+  assert.equal(characterGarmentAt(0.1, 0.25, 0.02, metrics, look({ bottom: "shorts" }), true), null);
+  assert.equal(characterGarmentAt(0.1, 0.75, 0.02, metrics, look({ bottom: "shorts" }), true), bottom);
+  assert.equal(characterGarmentAt(0.1, 0.58, 0.02, metrics, look({ bottom: "skirt" }), true), bottom);
+  // Dress is complete; swim one-piece covers torso and no separate bottom is painted.
+  assert.ok(characterGarmentAt(0, 1.2, 0.1, metrics, look({ top: "dress", bottom: "none" })) !== null);
+  assert.deepEqual(
+    characterGarmentAt(0, 1.1, 0.1, metrics, look({ category: "swimwear", top: "one_piece", bottom: "none" })),
+    top,
+  );
+  // Independent colour selection: same geometry with different bottom colour.
+  const alt = characterGarmentAt(0.1, 0.25, 0.02, metrics, look({ bottomColor: [180, 30, 40] }), true);
+  assert.deepEqual(alt, [180, 30, 40]);
+  // Sports top / underwear coverage is non-explicit and uses garment colours.
+  assert.ok(characterGarmentAt(0.074, 1.25, 0.1, metrics, look({ category: "sportswear", top: "sports_bra", bottom: "leggings" })) !== null);
+  assert.ok(characterGarmentAt(0.074, 1.25, 0.1, metrics, look({ category: "underwear", top: "bra", bottom: "briefs" })) !== null);
+  // Fallback to skin helper is consistent.
+  assert.deepEqual(characterColorAt(0.34, 1.2, 0, metrics, look(), [199, 145, 111]), [199, 145, 111]);
 });

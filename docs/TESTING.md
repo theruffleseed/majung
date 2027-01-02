@@ -21,7 +21,7 @@ pnpm --filter @maju-ng/rulesets test
 # NatuPy parity and safety (49 tests)
 pnpm --filter @maju-ng/avatar-physics test
 
-# avatar presets, realistic model defaults and skin tones (5 tests)
+# avatar presets, config migration/validation, model compatibility and randomisation (11 tests)
 pnpm --filter @maju-ng/avatar-system test
 
 # shared protocol helpers (4 tests)
@@ -36,7 +36,7 @@ pnpm --filter @maju-ng/ui test
 # RUN_PRISMA_TESTS=1 + DATABASE_URL)
 pnpm --filter @maju-ng/game-server test
 
-# web helpers, render/presentation smoke tests and live connection test (66 tests)
+# web helpers, render/presentation smoke tests and live connection test (70 tests)
 pnpm --filter @maju-ng/web test
 ```
 
@@ -121,6 +121,7 @@ the server-side timeout durations (production default is 1):
     avatar settings persistence/clamping, profile/player-id/session round trips, fan list
     deduplication, sway drive frame shape.
   - `tests/hand3d.test.ts`: visual hand ID reconciliation across sorts/draws/removals, the 3D hand interaction state machine (tap, drag, target, pending, rejection, cancel) and seat arc placement.
+  - Character Studio helpers in `tests/helpers.test.ts`: legacy profile migration, custom character persistence, saved-outfit validation/cap/delete, and modular outfit painter coverage/colour independence.
   - `tests/tableSequence.test.ts`: explicit wall layout, draw/tail-replacement origins, event-order animation queue, claimed-discard meld transition and reconnect/new-hand replay suppression.
   - `tests/tableLayout.test.ts`: square table cardinal sides (three occupied, empty top side), seated avatar/chair/table human-scale proportions, chest clearance, hand reach, straight hand/discard/meld/bonus placement fitting inside the table bounds, canonical two-layer tile size/layer split, flush wall stacks and cached rounded/beveled tile geometry.
   - `tests/claims.test.tsx`: sanitized claim option rendering (Win/Pong/Kong/Chow/Pass), contributing tiles, Fei substitutions, distinct Chow alternatives, robbery options, timeout countdown and disabled choices.
@@ -128,7 +129,7 @@ the server-side timeout durations (production default is 1):
   - `tests/avatarReactions.test.ts`: Phase 8 manifests (required expressions/gestures/dances), personality profiles/selection, event→reaction mapping, target-seat resolution, three-player simultaneous reactions, sequence dedupe/new-hand/gap/reconnect suppression, useful-draw privacy, priority interruption/queueing, cooldowns, frequency gating, manual emote dedupe and animation/reduced-motion hiding.
   - `tests/avatarVoice.test.ts`: Mandarin manifest/placeholder flags and placeholder file presence, default placeholder-audio muting with caption line retention, opt-in playback mechanics, preload/caching, mute/volume/ambient settings, muted-line caption selection, priority/cooldown/no-overlap, missing assets/edit failures/autoplay rejection, gesture unlock and disposal.
   - `tests/voiceCaptions.test.tsx`: caption construction/clamping, same-seat replacement, hard cap, expiry, Mandarin/translation rendering, non-overlapping reserved caption strip and live-region semantics.
-  - `tests/render.test.tsx`: server-side render smoke tests for the avatar preview and editor, hand
+  - `tests/render.test.tsx`: server-side render smoke tests for the avatar preview and editor, Character Studio categories/actions/capability notes, hand
     strip, action bar (self turn, claim and robbery choices), 2D table and result panel. These
     catch render-time crashes and missing labels without needing a browser.
   - `tests/connection.test.ts`: starts the real game server as a child process and drives the web

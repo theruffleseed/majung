@@ -13,7 +13,22 @@ import {
   type ClipSet,
 } from "rocketbox-threejs";
 import { VOLUMES_ML, type SwayModel } from "@maju-ng/avatar-physics";
-import { avatarModel } from "@maju-ng/avatar-system";
+import {
+  ACCENT_COLORS,
+  BOTTOM_COLORS,
+  EYE_COLORS,
+  HAIR_COLORS,
+  HAIR_HIGHLIGHTS,
+  LIP_COLORS,
+  SECONDARY_COLORS,
+  TOP_COLORS,
+  avatarModel,
+  colorHex,
+  effectiveSkinRgb,
+  normalizeAvatarConfig,
+  presetVolumeForBody,
+  resolveBodyParams,
+} from "@maju-ng/avatar-system";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import { clipSwayDrive, DRIVE_FPS, pointOffset, type SwayPointPositions } from "@/lib/swayDrive";
 import {
@@ -24,17 +39,29 @@ import {
   type AvatarGestureId,
   type AvatarGestureSample,
 } from "@/lib/avatarAnimations";
-import { outfitStyleForCondition } from "@/lib/outfits";
+import {
+  hexToRgb,
+  rgbToHex,
+  type CharacterGarmentLook,
+} from "@/lib/outfits";
 import {
   OUTFIT_BASE_TONES,
-  applyOutfit,
+  applyCharacterLook,
   disposeOutfitSurface,
   loadSkinTextureSet,
+  paintCharacterHeadTexture,
   prepareOutfitSurface,
+  type CharacterHeadLook,
   type OutfitSurface,
   type SkinKind,
   type SkinTextureSet,
 } from "@/lib/rocketboxOutfit";
+import {
+  createCharacterMeshDeform,
+  headMeshForAvatar,
+  type CharacterMeshDeform,
+} from "@/lib/characterBody";
+import { CharacterAccessories3D } from "./CharacterAccessories3D";
 import type { Avatar3DProps } from "./Avatar3DTypes";
 
 const ASSET_BASE = "/avatars/rocketbox";
@@ -207,8 +234,12 @@ function restoreMainBodyTextures(snapshot: BodyTextureSnapshot): void {
  * rest-pose surface; each frame the model's offset is
  * mapped through the skinning transform so it moves with the animated skeleton.
  */
-function prepareChestDeform(avatar: RocketboxAvatar): ChestDeform | null {
-  const mesh = bodyMeshOf(avatar);
+function prepareChestDeform(
+  avatar: RocketboxAvatar,
+  meshOverride?: THREE.SkinnedMesh | null,
+  baseOverride?: Float32Array,
+): ChestDeform | null {
+  const mesh = meshOverride ?? bodyMeshOf(avatar);
   if (!mesh) return null;
 
   const geometry = mesh.geometry as THREE.BufferGeometry;
@@ -309,11 +340,16 @@ function prepareChestDeform(avatar: RocketboxAvatar): ChestDeform | null {
 
   if (indices.length === 0) return null;
 
-  const base = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    base[i * 3] = attr.getX(i);
-    base[i * 3 + 1] = attr.getY(i);
-    base[i * 3 + 2] = attr.getZ(i);
+  let base: Float32Array;
+  if (baseOverride && baseOverride.length === count * 3) {
+    base = baseOverride;
+  } else {
+    base = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      base[i * 3] = attr.getX(i);
+      base[i * 3 + 1] = attr.getY(i);
+      base[i * 3 + 2] = attr.getZ(i);
+    }
   }
   const working = base.slice();
   const attribute = new THREE.BufferAttribute(working, 3);
@@ -401,18 +437,9 @@ function applyGestureRig(
   }
 }
 
-interface BaseBody {
-  kind: SkinKind;
-  avatar: RocketboxAvatar;
-  animator: AvatarAnimator;
-  surface: OutfitSurface;
-  headMaterial: THREE.MeshStandardMaterial | null;
-  deform: ChestDeform | null;
-}
-
-/** Self-hosted realistic Rocketbox human avatar (MIT, Microsoft Rocketbox via rocketbox-threejs). */
+/** Self-hosted realistic Rocketbox human character with Phase 9 customisation. */
 export function RocketboxAvatar3D({
-  avatar,
+  avatar: rawAvatar,
   modelId,
   clip = "idle",
   performance,
@@ -425,23 +452,27 @@ export function RocketboxAvatar3D({
   onReady,
   onError,
 }: RocketboxAvatar3DProps) {
+  const config = useMemo(() => normalizeAvatarConfig(rawAvatar), [rawAvatar]);
   const [loaded, setLoaded] = useState<RocketboxAvatar | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [base, setBase] = useState<BaseBody | null>(null);
   const avatarRef = useRef<RocketboxAvatar | null>(null);
   const animatorRef = useRef<AvatarAnimator | null>(null);
   const clipsRef = useRef<ClipSet | null>(null);
-  const baseRef = useRef<BaseBody | null>(null);
-  const bodyTextureSnapshotRef = useRef<BodyTextureSnapshot | null>(null);
+  const surfaceRef = useRef<OutfitSurface | null>(null);
+  const skinMapsRef = useRef<SkinTextureSet | null>(null);
+  const headMaterialRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const headMapRef = useRef<THREE.CanvasTexture | null>(null);
+  const neckFillerRef = useRef<{ mesh: THREE.Mesh; material: THREE.MeshStandardMaterial; bone: THREE.Object3D } | null>(null);
+  const bodyDeformRef = useRef<CharacterMeshDeform | null>(null);
+  const headDeformRef = useRef<CharacterMeshDeform | null>(null);
+  const chestDeformRef = useRef<ChestDeform | null>(null);
   const appliedClipRef = useRef<string | null>(null);
   const baseClipRef = useRef<string | null>(null);
   const clipRef = useRef<AvatarClipId>(clip);
   const reducedRef = useRef(reducedMotion);
   const rigRef = useRef<SwayRig | null>(null);
   const faceRef = useRef<FaceExpression | null>(null);
-  const baseFaceRef = useRef<FaceExpression | null>(null);
   const mainGestureRef = useRef<GestureRig>(createGestureRig());
-  const baseGestureRef = useRef<GestureRig>(createGestureRig());
   const gestureCueRef = useRef<string | null>(null);
   const gestureElapsedRef = useRef(0);
   const gestureEulerRef = useRef(new THREE.Euler());
@@ -450,21 +481,16 @@ export function RocketboxAvatar3D({
   const effectiveClip = performance?.clip ?? clip;
 
   const modelOption = avatarModel(modelId);
-  const volumeMl = clampVolume(modelOption.swayVolumeMl ?? 400);
+  const volumeMl = clampVolume(presetVolumeForBody(config));
   const condition = physics?.condition ?? "none";
   const softness = physics?.softness ?? 1.35;
   const damping = physics?.damping ?? 0.75;
   const physicsOn = Boolean(physics?.enabled) && !reducedMotion;
   const skinKind: SkinKind = modelId.startsWith("Male") ? "male" : "female";
   const baseBodyId = skinKind === "male" ? "Outfit_Male" : "Outfit_Female";
-  const outfitSkinHex = OUTFIT_BASE_TONES[skinKind];
-  const outfitSkinHexRef = useRef(outfitSkinHex);
-  outfitSkinHexRef.current = outfitSkinHex;
   const lod = detail === "low" ? "low" : "high";
-  const loadKey = `${modelId}:${lod}`;
-
-  const activeBase =
-    physicsOn && base && baseRef.current === base && base.kind === skinKind ? base : null;
+  const loadKey = `${baseBodyId}:character`;
+  const paintSize = detail === "low" ? 512 : 1024;
 
   const drives = useMemo(() => {
     const out = {} as Record<AvatarClipId, number[][]>;
@@ -472,73 +498,226 @@ export function RocketboxAvatar3D({
     return out;
   }, [seed]);
 
-  // Load the avatar and its shared animation set once per model/lod.
+  // Load the clean skinned Rocketbox character base once per model; appearance,
+  // outfit and body sliders update the loaded character without reloading it.
   useEffect(() => {
     let cancelled = false;
+    let cleanupResources: (() => void) | null = null;
     const controller = new AbortController();
     setLoaded(null);
     setLoadedKey(null);
+    avatarRef.current = null;
+    animatorRef.current = null;
+    clipsRef.current = null;
+    surfaceRef.current = null;
+    skinMapsRef.current = null;
+    headMaterialRef.current = null;
+    bodyDeformRef.current = null;
+    headDeformRef.current = null;
+    chestDeformRef.current = null;
+    headMapRef.current?.dispose();
+    headMapRef.current = null;
+
     (async () => {
+      let next: RocketboxAvatar | null = null;
+      let nextClips: ClipSet | null = null;
+      let nextMaps: SkinTextureSet | null = null;
+      let nextSurface: OutfitSurface | null = null;
+      let headMaterial: THREE.MeshStandardMaterial | null = null;
+      let originalHeadMaterial: THREE.Material | THREE.Material[] | null = null;
+      let headMesh: THREE.SkinnedMesh | null = null;
+      let nextAnimator: AvatarAnimator | null = null;
+      let bodyDeform: CharacterMeshDeform | null = null;
+      let headDeform: CharacterMeshDeform | null = null;
       try {
-        const skeleton = modelId.startsWith("Male") ? "male" : "female";
-        const avatarPromise = (async () => {
-          try {
-            return await loadAvatar({ id: modelId, lod, baseUrl: ASSET_BASE }, { signal: controller.signal });
-          } catch (firstError) {
-            if (cancelled || (firstError as Error)?.name === "AbortError" || lod === "low") throw firstError;
-            console.warn(`[avatar] ${lod} LOD failed for ${modelId}; falling back to mid:`, firstError);
-            return await loadAvatar({ id: modelId, lod: "mid", baseUrl: ASSET_BASE }, { signal: controller.signal });
-          }
-        })();
+        const skeleton = skinKind === "male" ? "male" : "female";
+        const avatarPromise = loadAvatar({ id: baseBodyId, lod: "high", baseUrl: ASSET_BASE }, { signal: controller.signal });
         const clipsPromise = loadClipSet(clipSetUrl(skeleton, CLIP_BASE), { signal: controller.signal });
-        const [avatarResult, clipsResult] = await Promise.allSettled([avatarPromise, clipsPromise]);
-        if (avatarResult.status !== "fulfilled" || clipsResult.status !== "fulfilled") {
-          if (avatarResult.status === "fulfilled") avatarResult.value.dispose();
-          throw avatarResult.status === "rejected" ? avatarResult.reason : clipsResult.status === "rejected" ? clipsResult.reason : new Error("Aborted");
+        const mapsPromise = loadSkinTextureSet(skinKind, controller.signal);
+        const results = await Promise.allSettled([avatarPromise, clipsPromise, mapsPromise]);
+        if (results[0]!.status === "fulfilled") next = results[0]!.value;
+        if (results[1]!.status === "fulfilled") nextClips = results[1]!.value;
+        if (results[2]!.status === "fulfilled") nextMaps = results[2]!.value;
+        if (results[0]!.status !== "fulfilled" || results[1]!.status !== "fulfilled" || results[2]!.status !== "fulfilled") {
+          next?.dispose();
+          nextMaps?.dispose();
+          const reason =
+            results[0]!.status === "rejected"
+              ? results[0]!.reason
+              : results[1]!.status === "rejected"
+                ? results[1]!.reason
+                : results[2]!.status === "rejected"
+                  ? results[2]!.reason
+                  : new Error("Character assets unavailable");
+          throw reason;
         }
-        const next = avatarResult.value;
-        const clips = clipsResult.value;
+        if (!next || !nextClips || !nextMaps) throw new Error("Character assets unavailable");
         if (cancelled) {
           next.dispose();
+          nextMaps.dispose();
           return;
         }
         for (const mesh of next.skinnedMeshes) {
           mesh.castShadow = false;
           mesh.receiveShadow = false;
           mesh.frustumCulled = false;
+          mesh.visible = true;
         }
-        avatarRef.current = next;
-        clipsRef.current = clips;
-        const animator = new AvatarAnimator(next, { fade: 0.35 });
-        animatorRef.current = animator;
+        next.scene.updateMatrixWorld(true);
+        nextSurface = prepareOutfitSurface(next, nextMaps, OUTFIT_BASE_TONES[skinKind], skinKind === "male");
+        if (!nextSurface) throw new Error("Character base has no usable body surface");
+        headMesh = headMeshForAvatar(next);
+        if (headMesh) {
+          originalHeadMaterial = headMesh.material;
+          headMaterial = new THREE.MeshStandardMaterial({
+            name: "character_head",
+            normalMap: nextMaps.headNormalTexture,
+            normalScale: new THREE.Vector2(1.15, 1.15),
+            roughnessMap: nextMaps.headRoughnessTexture,
+            roughness: 1,
+            metalness: 0,
+            envMapIntensity: 0.85,
+          });
+          headMesh.material = headMaterial;
+        }
+        // Small skin-coloured neck/upper-chest filler behind the head and body
+        // shells closes tiny gaps between the separate Rocketbox head and body
+        // meshes without altering the rig or visible silhouette.
+        let neckFiller: { mesh: THREE.Mesh; material: THREE.MeshStandardMaterial; bone: THREE.Object3D } | null = null;
+        if (headMesh) {
+          const neckBone = next.getBone("Bip01 Neck");
+          if (neckBone) {
+            const headBoxMinY = 1.36;
+            const headCenterZ = skinKind === "male" ? 0.035 : -0.06;
+            const fillerGeo = new THREE.SphereGeometry(1, 24, 16);
+            const fillerUv = fillerGeo.getAttribute("uv") as THREE.BufferAttribute | undefined;
+            if (fillerUv) {
+              for (let i = 0; i < fillerUv.count; i++) fillerUv.setXY(i, 0.1, 0.5);
+              fillerUv.needsUpdate = true;
+            }
+            const fillerMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.84, metalness: 0 });
+            const fillerMesh = new THREE.Mesh(fillerGeo, fillerMat);
+            fillerMesh.name = "character_neck_filler";
+            fillerMesh.scale.set(
+              skinKind === "male" ? 0.13 : 0.14,
+              0.11,
+              0.07,
+            );
+            const modelCenter = new THREE.Vector3(0, headBoxMinY + 0.045, headCenterZ - 0.04);
+            next.scene.updateMatrixWorld(true);
+            const worldPos = next.scene.localToWorld(modelCenter.clone());
+            fillerMesh.position.copy(neckBone.worldToLocal(worldPos.clone()));
+            const boneQ = new THREE.Quaternion();
+            neckBone.getWorldQuaternion(boneQ);
+            const sceneQ = new THREE.Quaternion();
+            next.scene.getWorldQuaternion(sceneQ);
+            fillerMesh.quaternion.copy(boneQ).invert().multiply(sceneQ);
+            neckBone.add(fillerMesh);
+            neckFiller = { mesh: fillerMesh, material: fillerMat, bone: neckBone };
+            neckFillerRef.current = neckFiller;
+          }
+        }
+        bodyDeform = createCharacterMeshDeform(next, nextSurface.mesh, "body");
+        headDeform = headMesh ? createCharacterMeshDeform(next, headMesh, "head") : null;
+        const initialParams = resolveBodyParams(config);
+        if (bodyDeform) {
+          bodyDeform.compute(initialParams);
+          nextSurface.mesh.geometry.setAttribute("position", bodyDeform.outputAttribute);
+        }
+        if (headDeform && headMesh) {
+          headDeform.compute(initialParams);
+          headMesh.geometry.setAttribute("position", headDeform.outputAttribute);
+        }
+        nextAnimator = new AvatarAnimator(next, { fade: 0.35 });
+        if (cancelled) {
+          if (neckFiller) {
+            neckFiller.bone.remove(neckFiller.mesh);
+            neckFiller.mesh.geometry.dispose();
+            neckFiller.material.dispose();
+            if (neckFillerRef.current === neckFiller) neckFillerRef.current = null;
+          }
+          headDeform?.restore();
+          bodyDeform?.restore();
+          disposeOutfitSurface(nextSurface);
+          headMaterial?.dispose();
+          nextAnimator.dispose();
+          next.dispose();
+          nextMaps.dispose();
+          return;
+        }
+        const loadedAvatar = next;
+        const loadedSurface = nextSurface;
+        const loadedMaps = nextMaps;
+        const loadedHeadMaterial = headMaterial;
+        const loadedHeadMesh = headMesh;
+        const loadedOriginalHeadMaterial = originalHeadMaterial;
+        const loadedAnimator = nextAnimator;
+        cleanupResources = () => {
+          if (neckFiller) {
+            neckFiller.bone.remove(neckFiller.mesh);
+            neckFiller.mesh.geometry.dispose();
+            neckFiller.material.dispose();
+            if (neckFillerRef.current === neckFiller) neckFillerRef.current = null;
+          }
+          const deform = chestDeformRef.current;
+          if (deform) restoreDeform(deform);
+          chestDeformRef.current = null;
+          if (headMapRef.current) {
+            headMapRef.current.dispose();
+            headMapRef.current = null;
+          }
+          if (headMaterialRef.current === loadedHeadMaterial) headMaterialRef.current = null;
+          if (surfaceRef.current === loadedSurface) surfaceRef.current = null;
+          if (skinMapsRef.current === loadedMaps) skinMapsRef.current = null;
+          if (bodyDeformRef.current === bodyDeform) bodyDeformRef.current = null;
+          if (headDeformRef.current === headDeform) headDeformRef.current = null;
+          if (avatarRef.current === loadedAvatar) avatarRef.current = null;
+          if (animatorRef.current === loadedAnimator) animatorRef.current = null;
+          if (clipsRef.current === nextClips) clipsRef.current = null;
+          faceRef.current = null;
+          headDeform?.restore();
+          bodyDeform?.restore();
+          loadedAnimator.dispose();
+          disposeOutfitSurface(loadedSurface);
+          if (loadedHeadMesh && loadedOriginalHeadMaterial) loadedHeadMesh.material = loadedOriginalHeadMaterial;
+          loadedHeadMaterial?.dispose();
+          loadedMaps.dispose();
+          loadedAvatar.dispose();
+        };
+        avatarRef.current = loadedAvatar;
+        animatorRef.current = loadedAnimator;
+        clipsRef.current = nextClips;
+        surfaceRef.current = loadedSurface;
+        skinMapsRef.current = loadedMaps;
+        headMaterialRef.current = loadedHeadMaterial;
+        bodyDeformRef.current = bodyDeform;
+        headDeformRef.current = headDeform;
         appliedClipRef.current = null;
         baseClipRef.current = null;
-        setLoaded(next);
+        setLoaded(loadedAvatar);
         setLoadedKey(loadKey);
       } catch (error) {
+        next?.dispose();
+        nextMaps?.dispose();
         if (!cancelled && (error as Error)?.name !== "AbortError") {
-          console.warn(`[avatar] could not load ${modelId}:`, error);
+          console.warn(`[avatar] could not load character ${baseBodyId}:`, error);
           onError?.("The 3D avatar could not load.");
         }
       }
     })();
+
     return () => {
       cancelled = true;
       controller.abort();
-      animatorRef.current?.dispose();
-      animatorRef.current = null;
-      clipsRef.current = null;
-      avatarRef.current?.dispose();
-      avatarRef.current = null;
-      bodyTextureSnapshotRef.current = null;
+      cleanupResources?.();
+      cleanupResources = null;
     };
-  }, [modelId, lod, loadKey]);
+  }, [baseBodyId, skinKind, loadKey]);
 
   useEffect(() => {
     if (loaded && loadedKey === loadKey) onReady?.();
   }, [loaded, loadedKey, loadKey, onReady]);
 
-  // Face-expression layers are owned per Avatar handle and disposed with it.
   useEffect(() => {
     if (!loaded) {
       faceRef.current = null;
@@ -553,137 +732,137 @@ export function RocketboxAvatar3D({
   }, [loaded]);
 
   useEffect(() => {
-    if (!activeBase) {
-      baseFaceRef.current = null;
-      return;
-    }
-    const face = new FaceExpression(activeBase.avatar);
-    baseFaceRef.current = face;
-    return () => {
-      baseFaceRef.current = null;
-      face.dispose();
-    };
-  }, [activeBase]);
-
-  useEffect(() => {
     const expression = performance?.expression ?? "neutral";
     const table = motionDisabled ? AVATAR_EXPRESSIONS.neutral : AVATAR_EXPRESSIONS[expression] ?? AVATAR_EXPRESSIONS.neutral;
     try {
       faceRef.current?.set(table, { fade: motionDisabled ? 0 : 0.25, weight: 1 });
-      baseFaceRef.current?.set(table, { fade: motionDisabled ? 0 : 0.25, weight: 1 });
       if (motionDisabled) {
         loaded?.setMorph("AK_09_EyeBlinkLeft", 0);
         loaded?.setMorph("AK_10_EyeBlinkRight", 0);
-        activeBase?.avatar.setMorph("AK_09_EyeBlinkLeft", 0);
-        activeBase?.avatar.setMorph("AK_10_EyeBlinkRight", 0);
       }
     } catch {
       // An expression can never break the avatar or gameplay.
     }
-  }, [loaded, activeBase, performance?.instanceId, performance?.expression, motionDisabled]);
+  }, [loaded, performance?.instanceId, performance?.expression, motionDisabled]);
 
-  // Load the complete skinned sports model (body + its own head) and clean
-  // high-resolution skin maps when the local 18+ outfit/physics layer is on.
-  // Keeping the model's matched head and body avoids any neck seam or
-  // mismatched skin-tone patches between separate head/body assets.
+  // Body proportion sliders deform the continuous body/head meshes in place.
+  const bodyKey = useMemo(() => JSON.stringify(resolveBodyParams(config)), [config]);
   useEffect(() => {
-    if (!physicsOn || typeof window === "undefined") {
-      setBase(null);
-      return;
+    const bodyDeform = bodyDeformRef.current;
+    const headDeform = headDeformRef.current;
+    if (!bodyDeform) return;
+    const params = resolveBodyParams(config);
+    const chest = chestDeformRef.current;
+    if (chest) {
+      bodyDeform.compute(params, chest.base);
+      chest.attribute.needsUpdate = true;
+    } else {
+      bodyDeform.compute(params);
+      bodyDeform.geometry.setAttribute("position", bodyDeform.outputAttribute);
+      bodyDeform.outputAttribute.needsUpdate = true;
     }
-    let cancelled = false;
-    const controller = new AbortController();
-    setBase(null);
-    (async () => {
-      const results = await Promise.allSettled([
-        loadAvatar({ id: baseBodyId, lod: "high", baseUrl: ASSET_BASE }, { signal: controller.signal }),
-        loadSkinTextureSet(skinKind, controller.signal),
-      ]);
-      const avatarResult = results[0];
-      const mapsResult = results[1];
-      if (cancelled) {
-        if (avatarResult?.status === "fulfilled") avatarResult.value.dispose();
-        if (mapsResult?.status === "fulfilled") mapsResult.value.dispose();
-        return;
-      }
-      if (avatarResult?.status !== "fulfilled" || mapsResult?.status !== "fulfilled") {
-        if (avatarResult?.status === "fulfilled") avatarResult.value.dispose();
-        if (mapsResult?.status === "fulfilled") mapsResult.value.dispose();
-        const reason =
-          avatarResult?.status === "rejected"
-            ? avatarResult.reason
-            : mapsResult?.status === "rejected"
-              ? mapsResult.reason
-              : new Error("Could not load outfit base");
-        if ((reason as Error)?.name !== "AbortError") {
-          console.warn(`[avatar] could not load outfit base ${baseBodyId}:`, reason);
-        }
-        return;
-      }
-      const baseAvatar = avatarResult.value;
-      const skinMaps: SkinTextureSet = mapsResult.value;
-      let surface: OutfitSurface | null = null;
-      try {
-        const body = bodyMeshOf(baseAvatar);
-        if (!body) throw new Error("Outfit base has no body mesh");
-        for (const mesh of baseAvatar.skinnedMeshes) {
-          mesh.castShadow = false;
-          mesh.receiveShadow = false;
-          mesh.frustumCulled = false;
-          mesh.visible = true;
-        }
-        surface = prepareOutfitSurface(baseAvatar, skinMaps, outfitSkinHexRef.current, skinKind === "male");
-        if (!surface) throw new Error("Outfit base has no usable body surface");
-        const head = baseAvatar.skinnedMeshes.find((mesh) => {
-          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          return materials.some((material) => /head/i.test(material?.name ?? ""));
-        });
-        let headMaterial: THREE.MeshStandardMaterial | null = null;
-        if (head) {
-          headMaterial = new THREE.MeshStandardMaterial({
-            name: "outfit_head",
-            map: skinMaps.headColorTexture,
-            normalMap: skinMaps.headNormalTexture,
-            normalScale: new THREE.Vector2(1.15, 1.15),
-            roughnessMap: skinMaps.headRoughnessTexture,
-            roughness: 1,
-            metalness: 0,
-            envMapIntensity: 0.85,
-          });
-          head.material = headMaterial;
-          head.visible = true;
-        }
-        const deform = prepareChestDeform(baseAvatar);
-        const animator = new AvatarAnimator(baseAvatar, { fade: 0.35 });
-        baseAvatar.scene.visible = false;
-        appliedClipRef.current = null;
-        baseClipRef.current = null;
-        const next: BaseBody = { kind: skinKind, avatar: baseAvatar, animator, surface, headMaterial, deform };
-        baseRef.current = next;
-        setBase(next);
-      } catch (error) {
-        if (surface) disposeOutfitSurface(surface);
-        else skinMaps.dispose();
-        baseAvatar.dispose();
-        if (!cancelled && (error as Error)?.name !== "AbortError") {
-          console.warn(`[avatar] could not prepare outfit base ${baseBodyId}:`, error);
-        }
-      }
-    })();
+    if (headDeform) {
+      headDeform.compute(params);
+      headDeform.geometry.setAttribute("position", headDeform.outputAttribute);
+      headDeform.outputAttribute.needsUpdate = true;
+    }
+  }, [loaded, bodyKey, config]);
+
+  // Paint skin, modular outfit colours, hair, eyes and makeup on the loaded
+  // body/head maps without reloading geometry or animations.
+  const lookKey = useMemo(
+    () =>
+      JSON.stringify({
+        appearance: config.appearance,
+        hair: config.hair,
+        outfit: config.outfit,
+        detail: paintSize,
+      }),
+    [config, paintSize],
+  );
+  useEffect(() => {
+    if (!loaded) return;
+    const surface = surfaceRef.current;
+    const skinMaps = skinMapsRef.current;
+    const headMaterial = headMaterialRef.current;
+    if (!surface || !skinMaps || !headMaterial) return;
+    const appearance = config.appearance!;
+    const hair = config.hair!;
+    const outfit = config.outfit!;
+    const skinRgb = effectiveSkinRgb(appearance.skinTone, appearance.undertone);
+    const skinHex = rgbToHex(skinRgb);
+    const look: CharacterGarmentLook = {
+      category: outfit.category,
+      top: outfit.top,
+      bottom: outfit.bottom,
+      topColor: hexToRgb(colorHex(TOP_COLORS, outfit.topColor)),
+      bottomColor: hexToRgb(colorHex(BOTTOM_COLORS, outfit.bottomColor)),
+      accentColor: hexToRgb(colorHex(ACCENT_COLORS, outfit.accentColor)),
+      secondaryColor: hexToRgb(colorHex(SECONDARY_COLORS, outfit.secondaryColor)),
+    };
+    applyCharacterLook(surface, look, skinHex, paintSize);
+    if (neckFillerRef.current) {
+      const fillerMaterial = neckFillerRef.current.material;
+      fillerMaterial.map = surface.material?.map ?? null;
+      fillerMaterial.color.set("#ffffff");
+      fillerMaterial.needsUpdate = true;
+    }
+    const headLook: CharacterHeadLook = {
+      skin: skinRgb,
+      hair: hexToRgb(colorHex(HAIR_COLORS, hair.color)),
+      highlight: hair.highlights === "none" ? null : hexToRgb(colorHex(HAIR_HIGHLIGHTS, hair.highlights)),
+      eye: hexToRgb(colorHex(EYE_COLORS, appearance.eyeColor)),
+      lip: appearance.lipColor === "natural" ? null : hexToRgb(colorHex(LIP_COLORS, appearance.lipColor)),
+    };
+    const texture = paintCharacterHeadTexture(skinMaps, skinKind, headLook, paintSize);
+    const previousHeadMap = headMapRef.current;
+    previousHeadMap?.dispose();
+    headMapRef.current = texture;
+    headMaterial.map = texture;
+    headMaterial.needsUpdate = true;
     return () => {
-      cancelled = true;
-      controller.abort();
-      const current = baseRef.current;
-      if (current) {
-        baseRef.current = null;
-        current.animator.dispose();
-        if (current.deform) restoreDeform(current.deform);
-        disposeOutfitSurface(current.surface);
-        current.headMaterial?.dispose();
-        current.avatar.dispose();
+      if (headMapRef.current === texture) {
+        texture?.dispose();
+        headMapRef.current = null;
+        if (headMaterial.map === texture) headMaterial.map = null;
       }
     };
-  }, [physicsOn, skinKind, baseBodyId]);
+  }, [loaded, lookKey, config, paintSize, skinKind]);
+
+  useEffect(() => {
+    if (!loaded || !physicsOn) {
+      const previous = chestDeformRef.current;
+      if (previous) {
+        restoreDeform(previous);
+        chestDeformRef.current = null;
+        const bodyDeform = bodyDeformRef.current;
+        if (bodyDeform) {
+          bodyDeform.geometry.setAttribute("position", bodyDeform.outputAttribute);
+          bodyDeform.outputAttribute.needsUpdate = true;
+        }
+      }
+      return;
+    }
+    const surface = surfaceRef.current;
+    const bodyDeform = bodyDeformRef.current;
+    if (!surface || !bodyDeform) return;
+    const params = resolveBodyParams(config);
+    bodyDeform.geometry.setAttribute("position", bodyDeform.outputAttribute);
+    bodyDeform.compute(params);
+    bodyDeform.outputAttribute.needsUpdate = true;
+    const deform = prepareChestDeform(loaded, surface.mesh, bodyDeform.outputArray);
+    chestDeformRef.current = deform;
+    return () => {
+      if (deform) {
+        restoreDeform(deform);
+        if (chestDeformRef.current === deform) chestDeformRef.current = null;
+      }
+      if (bodyDeformRef.current === bodyDeform) {
+        bodyDeform.geometry.setAttribute("position", bodyDeform.outputAttribute);
+        bodyDeform.outputAttribute.needsUpdate = true;
+      }
+    };
+  }, [loaded, physicsOn]);
 
   // Switch the shared Rocketbox animation clip when gameplay/reaction state changes.
   useEffect(() => {
@@ -693,75 +872,28 @@ export function RocketboxAvatar3D({
     const clips = clipsRef.current;
     const mainAvatar = avatarRef.current;
     if (!loaded || !mainAnimator || !clips || !mainAvatar) return;
-
-    const applyClip = (animator: AvatarAnimator, current: RocketboxAvatar, clipId: AvatarClipId) => {
-      const name = seated ? SEATED_CLIP : CLIPS[clipId] ?? CLIPS.idle;
-      const target = clips.clipFor(name, current);
-      if (!target) return;
-      const idle = clips.clipFor(seated ? SEATED_CLIP : CLIPS.idle, current);
-      if (motionDisabled) {
-        animator.resume();
-        if (idle) animator.play(idle, { fade: 0, loop: true, restart: true });
-        animator.update(0);
-        animator.pause();
-        return;
-      }
-      animator.resume();
-      if (!seated && ONE_SHOT.has(clipId) && idle && target !== idle) {
-        animator.play(target, { fade: 0.25, loop: false, then: idle, restart: true });
-      } else {
-        animator.play(target, { fade: 0.35, loop: true, restart: true });
-      }
-    };
-
+    const name = seated ? SEATED_CLIP : CLIPS[effectiveClip] ?? CLIPS.idle;
+    const target = clips.clipFor(name, mainAvatar);
+    if (!target) return;
+    const idle = clips.clipFor(seated ? SEATED_CLIP : CLIPS.idle, mainAvatar);
     const key = seated
       ? `seated:${motionDisabled ? "still" : "move"}`
       : `${effectiveClip}:${motionDisabled ? "still" : "move"}:${performance?.instanceId ?? "base"}`;
-    const needMain = appliedClipRef.current !== key;
-    const needBase = Boolean(activeBase && baseClipRef.current !== key);
-    if (!needMain && !needBase) return;
-    if (needMain) {
-      appliedClipRef.current = key;
-      applyClip(mainAnimator, mainAvatar, effectiveClip);
-    }
-    if (needBase && activeBase) {
-      baseClipRef.current = key;
-      applyClip(activeBase.animator, activeBase.avatar, effectiveClip);
-    }
-  }, [clip, effectiveClip, performance?.instanceId, loaded, motionDisabled, activeBase, seated]);
-
-  // Apply the local clothing preset to the photographic skin body.
-  useEffect(() => {
-    if (!activeBase) return;
-    applyOutfit(activeBase.surface, outfitStyleForCondition(condition), OUTFIT_BASE_TONES[activeBase.kind]);
-  }, [activeBase, condition]);
-
-  // Reveal the complete outfit model only after its material is ready, hide
-  // the selected preset completely, and free its unused high-res textures so
-  // mobile WebGL memory stays manageable.
-  useEffect(() => {
-    if (!loaded) return;
-    const snapshot = bodyTextureSnapshotRef.current;
-    if (snapshot && snapshot.avatar !== loaded) bodyTextureSnapshotRef.current = null;
-    if (!activeBase) {
-      loaded.scene.visible = true;
-      const current = bodyTextureSnapshotRef.current;
-      if (current) {
-        restoreMainBodyTextures(current);
-        bodyTextureSnapshotRef.current = null;
-      }
+    if (appliedClipRef.current === key) return;
+    appliedClipRef.current = key;
+    mainAnimator.resume();
+    if (motionDisabled) {
+      if (idle) mainAnimator.play(idle, { fade: 0, loop: true, restart: true });
+      mainAnimator.update(0);
+      mainAnimator.pause();
       return;
     }
-    loaded.scene.visible = false;
-    if (!bodyTextureSnapshotRef.current) {
-      bodyTextureSnapshotRef.current = disposeMainAvatarTextures(loaded);
+    if (!seated && ONE_SHOT.has(effectiveClip) && idle && target !== idle) {
+      mainAnimator.play(target, { fade: 0.25, loop: false, then: idle, restart: true });
+    } else {
+      mainAnimator.play(target, { fade: 0.35, loop: true, restart: true });
     }
-    activeBase.avatar.scene.visible = true;
-    return () => {
-      loaded.scene.visible = true;
-      activeBase.avatar.scene.visible = false;
-    };
-  }, [loaded, activeBase]);
+  }, [clip, effectiveClip, performance?.instanceId, loaded, motionDisabled, seated]);
 
   useEffect(() => {
     rigRef.current = null;
@@ -793,34 +925,24 @@ export function RocketboxAvatar3D({
     })();
     return () => {
       cancelled = true;
+      rigRef.current = null;
     };
   }, [physicsOn, volumeMl, condition, softness, damping]);
 
   useFrame((state, delta) => {
     const dt = clamp(delta, 1 / 240, 0.05);
     const animator = animatorRef.current;
-    const currentBase = baseRef.current;
     const loadedAvatar = avatarRef.current;
-    // Restore the animated base pose before the mixer writes this frame.
     restoreGestureRig(mainGestureRef.current);
-    restoreGestureRig(baseGestureRef.current);
     if (animator && !motionDisabled) animator.update(dt);
-    if (currentBase && !motionDisabled) currentBase.animator.update(dt);
-
     faceRef.current?.update(dt);
-    baseFaceRef.current?.update(dt);
 
     if (loadedAvatar && !motionDisabled) {
-      // Subtle periodic blink layered on top of expressions.
       const cycle = (state.clock.elapsedTime + seed * 1.7 + 1.3) % 4.4;
       const blink = cycle < 0.14 ? Math.sin((cycle / 0.14) * Math.PI) : 0;
       try {
         loadedAvatar.setMorph("AK_09_EyeBlinkLeft", blink);
         loadedAvatar.setMorph("AK_10_EyeBlinkRight", blink);
-        if (currentBase) {
-          currentBase.avatar.setMorph("AK_09_EyeBlinkLeft", blink);
-          currentBase.avatar.setMorph("AK_10_EyeBlinkRight", blink);
-        }
       } catch {
         // ignore
       }
@@ -850,27 +972,13 @@ export function RocketboxAvatar3D({
           seated,
         );
       }
-      if (currentBase) {
-        applyGestureRig(
-          baseGestureRef.current,
-          currentBase.avatar,
-          activePerformance.gesture,
-          progress,
-          elapsed,
-          seed + 0.7,
-          activePerformance.energy,
-          gestureEulerRef.current,
-          gestureDeltaRef.current,
-          seated,
-        );
-      }
     } else {
       gestureCueRef.current = null;
       gestureElapsedRef.current = 0;
     }
 
     const rig = rigRef.current;
-    const deform = currentBase?.deform ?? null;
+    const deform = chestDeformRef.current;
     if (!rig || !deform || !physicsOn) return;
 
     const swayClip = seated ? "idle" : performance?.clip ?? clip;
@@ -922,7 +1030,7 @@ export function RocketboxAvatar3D({
   return (
     <>
       <primitive object={loaded.scene} dispose={null} />
-      {activeBase ? <primitive object={activeBase.avatar.scene} dispose={null} /> : null}
+      <CharacterAccessories3D avatar={loaded} accessories={config.accessories ?? []} />
     </>
   );
 }

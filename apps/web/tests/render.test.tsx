@@ -7,6 +7,7 @@ import { DEFAULT_AVATAR } from "@maju-ng/avatar-system";
 import type { GameSnapshot, LobbySeat, LobbyView, Seat } from "@maju-ng/shared-types";
 import { ActionBar } from "../src/components/ActionBar.tsx";
 import { AvatarOptions } from "../src/components/AvatarOptions.tsx";
+import { CharacterStudio } from "../src/components/CharacterStudio.tsx";
 import { AvatarPreview } from "../src/components/AvatarPreview.tsx";
 import { HandStrip } from "../src/components/HandStrip.tsx";
 import { ResultPanel } from "../src/components/ResultPanel.tsx";
@@ -157,8 +158,8 @@ describe("web components render without a browser", () => {
   it("renders the shared avatar options editor", () => {
     const html = renderToString(<AvatarOptions compact />);
     assert.match(html, />Character</);
-    assert.match(html, /aria-label="Grey tee avatar"/);
-    assert.match(html, /aria-label="Blue shirt avatar"/);
+    assert.match(html, /aria-label="Mira avatar"/);
+    assert.match(html, /aria-label="Adam avatar"/);
     assert.equal(html.includes("Pink shirt avatar"), false);
     assert.equal(html.includes("Purple top avatar"), false);
     assert.equal(html.includes("Blue blouse avatar"), false);
@@ -173,6 +174,23 @@ describe("web components render without a browser", () => {
     assert.match(html, /aria-label="Tsundere personality"/);
     assert.match(html, /aria-label="Elegant personality"/);
     assert.match(html, /aria-pressed="true"[^>]*aria-label="Playful personality"/);
+  });
+
+  it("renders the Character Studio categories, actions and capability notes", () => {
+    const html = stripComments(
+      renderToString(<CharacterStudio initial={DEFAULT_AVATAR} onSave={() => {}} onCancel={() => {}} />),
+    );
+    assert.match(html, /Build|Character Studio|Starting presets|Body presets|Front|Side|Rear/);
+    for (const label of ["Body", "Face", "Skin", "Hair", "Clothing", "Swimwear", "Underwear", "Accessories", "Personality"]) {
+      assert.ok(html.includes(label), `category ${label}`);
+    }
+    assert.match(html, /Save character/);
+    assert.match(html, /Cancel/);
+    assert.match(html, /Randomise look/);
+    assert.match(html, /Random outfit/);
+    assert.match(html, /Current preset: Average/);
+    assert.match(html, /Proportions/);
+    assert.match(html, /Chest volume/);
   });
 
   it("renders the 2D table with the three seats and public zones", () => {

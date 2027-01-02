@@ -402,7 +402,7 @@ describe("Maju-ng game server", () => {
     charlie.room.send("ready", { ready: true });
     await waitUntil(() => host.lobby.seats[2].ready === true, "charlie ready broadcast");
 
-    host.room.send("profile", { name: "  Aisyah\t binti  Ali  ", avatar: { ...DEFAULT_AVATAR, topColor: "coral" } });
+    host.room.send("profile", { name: "  Aisyah\t binti  Ali  ", avatar: { ...DEFAULT_AVATAR, outfit: { ...DEFAULT_AVATAR.outfit!, topColor: "coral" } } });
     await waitUntil(() => host.lobby.seats[0].name === "Aisyah binti Ali", "profile sanitised");
     assert.equal(host.lobby.seats[0].avatar.topColor, "coral");
   });

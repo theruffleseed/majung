@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import type { Avatar as RocketboxAvatar } from "rocketbox-threejs";
 import {
+  characterGarmentAt,
   hexToRgb,
   outfitGarmentAt,
+  type CharacterGarmentLook,
   type OutfitMetrics,
   type OutfitStyle,
   type Rgb,
@@ -28,6 +30,12 @@ export const OUTFIT_BASE_TONES: Readonly<Record<SkinKind, string>> = {
 
 type LoadedImage = ImageBitmap | HTMLImageElement;
 
+export interface HeadMaskData {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+}
+
 export interface SkinTextureSet {
   kind: SkinKind;
   colorData: Uint8ClampedArray;
@@ -37,7 +45,42 @@ export interface SkinTextureSet {
   headColorTexture: THREE.Texture;
   headNormalTexture: THREE.Texture;
   headRoughnessTexture: THREE.Texture;
+  headMask: HeadMaskData | null;
   dispose: () => void;
+}
+
+const headMaskCache = new Map<SkinKind, Promise<HeadMaskData | null>>();
+
+/**
+ * Loads the soft semantic mask (R=hair, G=skin, B=iris in eye island / lips elsewhere) generated from
+ * the clean Rocketbox head maps. Cached across avatars of the same gender.
+ */
+function loadHeadMask(kind: SkinKind): Promise<HeadMaskData | null> {
+  const cached = headMaskCache.get(kind);
+  if (cached) return cached;
+  const promise = (async () => {
+    try {
+      const image = await loadImage(`${OUTFIT_BASE_URL}/${kind}_head_masks.webp`);
+      const width = 1024;
+      const height = 1024;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) {
+        closeImage(image);
+        return null;
+      }
+      context.drawImage(image as CanvasImageSource, 0, 0, width, height);
+      closeImage(image);
+      return { data: context.getImageData(0, 0, width, height).data, width, height };
+    } catch {
+      headMaskCache.delete(kind);
+      return null;
+    }
+  })();
+  headMaskCache.set(kind, promise);
+  return promise;
 }
 
 async function loadImage(url: string, signal?: AbortSignal): Promise<LoadedImage> {
@@ -89,11 +132,12 @@ function imagePixels(image: LoadedImage): Uint8ClampedArray {
 export async function loadSkinTextureSet(kind: SkinKind, signal?: AbortSignal): Promise<SkinTextureSet> {
   if (typeof document === "undefined") throw new Error("Skin maps need a browser document");
   const base = `${OUTFIT_BASE_URL}/${kind}_`;
-  const [colorImage, headColorImage, headNormalImage, headRoughnessImage] = await Promise.all([
+  const [colorImage, headColorImage, headNormalImage, headRoughnessImage, headMask] = await Promise.all([
     loadImage(`${base}skin_color.webp`, signal),
     loadImage(`${base}head_color.webp`, signal),
     loadImage(`${base}head_normal.webp`, signal),
     loadImage(`${base}head_roughness.webp`, signal),
+    loadHeadMask(kind),
   ]);
   let headColorTexture: THREE.Texture | null = null;
   let headNormalTexture: THREE.Texture | null = null;
@@ -117,6 +161,7 @@ export async function loadSkinTextureSet(kind: SkinKind, signal?: AbortSignal): 
       headColorTexture,
       headNormalTexture,
       headRoughnessTexture,
+      headMask,
       dispose() {
         headColorTexture!.dispose();
         headNormalTexture!.dispose();
@@ -225,6 +270,7 @@ export interface OutfitSurface {
   loadToken: number;
   active: OutfitStyle | null;
   activeSkinHex: string | null;
+  activeCharacterKey: string | null;
 }
 
 interface OutfitStyleMaps {
@@ -360,6 +406,7 @@ export function prepareOutfitSurface(
     loadToken: 0,
     active: null,
     activeSkinHex: null,
+    activeCharacterKey: null,
   };
 }
 
@@ -370,6 +417,7 @@ export interface OutfitPaintSurface {
   metrics: OutfitMetrics;
   skin: Rgb;
   masculine?: boolean;
+  garmentShade?: (px: number, py: number) => number;
   skinSource?: {
     data: Uint8ClampedArray;
     width: number;
@@ -386,9 +434,14 @@ function fabricShade(px: number, py: number): number {
 }
 
 /** Paints skin + garment albedo into an RGBA buffer in UV space. */
-export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyle, size = 2048): Uint8ClampedArray {
-  const { rest, uvs, indices, metrics, skin, masculine = false, skinSource } = surface;
+function paintPixels(
+  surface: OutfitPaintSurface,
+  size: number,
+  garmentAt: (x: number, y: number, z: number) => Rgb | null,
+): Uint8ClampedArray {
+  const { rest, uvs, indices, skin, skinSource } = surface;
   const data = new Uint8ClampedArray(size * size * 4);
+  const covered = new Uint8Array(size * size);
   const [sr, sg, sb] = skin;
   for (let i = 0; i < data.length; i += 4) {
     data[i] = sr;
@@ -397,6 +450,8 @@ export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyl
     data[i + 3] = 255;
   }
 
+  const padded = new Uint8Array(size * size);
+  const PAD_PX = 8;
   for (let t = 0; t < indices.length; t += 3) {
     const i1 = indices[t]!;
     const i2 = indices[t + 1]!;
@@ -416,13 +471,20 @@ export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyl
     const py2 = uvs[i2 * 2 + 1]! * size;
     const px3 = uvs[i3 * 2]! * size;
     const py3 = uvs[i3 * 2 + 1]! * size;
-    const minX = Math.max(0, Math.floor(Math.min(px1, px2, px3) - 1));
-    const maxX = Math.min(size - 1, Math.ceil(Math.max(px1, px2, px3) + 1));
-    const minY = Math.max(0, Math.floor(Math.min(py1, py2, py3) - 1));
-    const maxY = Math.min(size - 1, Math.ceil(Math.max(py1, py2, py3) + 1));
     const denom = (py2 - py3) * (px1 - px3) + (px3 - px2) * (py1 - py3);
     if (Math.abs(denom) < 1e-8) continue;
     const inv = 1 / denom;
+    const absDenom = Math.abs(denom);
+    const lenA = Math.hypot(px2 - px3, py2 - py3);
+    const lenB = Math.hypot(px3 - px1, py3 - py1);
+    const lenC = Math.hypot(px1 - px2, py1 - py2);
+    const tolA = lenA > 1e-4 ? Math.min(0.45, PAD_PX * lenA / absDenom) : 0;
+    const tolB = lenB > 1e-4 ? Math.min(0.45, PAD_PX * lenB / absDenom) : 0;
+    const tolC = lenC > 1e-4 ? Math.min(0.45, PAD_PX * lenC / absDenom) : 0;
+    const minX = Math.max(0, Math.floor(Math.min(px1, px2, px3) - PAD_PX - 1));
+    const maxX = Math.min(size - 1, Math.ceil(Math.max(px1, px2, px3) + PAD_PX + 1));
+    const minY = Math.max(0, Math.floor(Math.min(py1, py2, py3) - PAD_PX - 1));
+    const maxY = Math.min(size - 1, Math.ceil(Math.max(py1, py2, py3) + PAD_PX + 1));
     for (let py = minY; py <= maxY; py++) {
       const fy = py + 0.5;
       for (let px = minX; px <= maxX; px++) {
@@ -430,14 +492,24 @@ export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyl
         const a = ((py2 - py3) * (fx - px3) + (px3 - px2) * (fy - py3)) * inv;
         const b = ((py3 - py1) * (fx - px3) + (px1 - px3) * (fy - py3)) * inv;
         const c = 1 - a - b;
-        if (a < -0.001 || b < -0.001 || c < -0.001) continue;
+        const idx = py * size + px;
+        const exact = a >= -0.001 && b >= -0.001 && c >= -0.001;
+        if (!exact) {
+          if (covered[idx] || padded[idx]) continue;
+          if (a < -tolA || b < -tolB || c < -tolC) continue;
+        }
         const x = a * x1 + b * x2 + c * x3;
         const y = a * y1 + b * y2 + c * y3;
         const z = a * z1 + b * z2 + c * z3;
-        const garment = outfitGarmentAt(x, y, z, metrics, style, masculine);
-        const offset = (py * size + px) * 4;
+        const garment = garmentAt(x, y, z);
+        const offset = idx * 4;
+        if (exact) {
+          covered[idx] = 1;
+        } else {
+          padded[idx] = 1;
+        }
         if (garment) {
-          const shade = fabricShade(px, py);
+          const shade = surface.garmentShade ? surface.garmentShade(px, py) : 1;
           data[offset] = clamp(garment[0] * shade, 0, 255);
           data[offset + 1] = clamp(garment[1] * shade, 0, 255);
           data[offset + 2] = clamp(garment[2] * shade, 0, 255);
@@ -471,6 +543,20 @@ export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyl
     }
   }
   return data;
+}
+
+export function paintOutfitPixels(surface: OutfitPaintSurface, style: OutfitStyle, size = 2048): Uint8ClampedArray {
+  const { metrics, masculine = false } = surface;
+  return paintPixels(surface, size, (x, y, z) => outfitGarmentAt(x, y, z, metrics, style, masculine));
+}
+
+export function paintCharacterPixels(
+  surface: OutfitPaintSurface,
+  look: CharacterGarmentLook,
+  size = 1024,
+): Uint8ClampedArray {
+  const { metrics, masculine = false } = surface;
+  return paintPixels(surface, size, (x, y, z) => characterGarmentAt(x, y, z, metrics, look, masculine));
 }
 
 async function loadStyleMaps(kind: SkinKind, style: OutfitStyle): Promise<OutfitStyleMaps> {
@@ -508,6 +594,7 @@ function disposeActiveMaterial(surface: OutfitSurface): void {
   surface.styleMaps = null;
   surface.active = null;
   surface.activeSkinHex = null;
+  surface.activeCharacterKey = null;
 }
 
 function paintOutfitTexture(
@@ -588,6 +675,251 @@ export function applyOutfit(surface: OutfitSurface, style: OutfitStyle, skinHex:
     .catch(() => {
       // Keep the colour-only material if the auxiliary maps cannot load.
     });
+}
+
+function paintCharacterTexture(
+  surface: OutfitSurface,
+  look: CharacterGarmentLook,
+  size: number,
+): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const image = context.createImageData(size, size);
+  image.data.set(
+    paintCharacterPixels(
+      {
+        rest: surface.rest,
+        uvs: surface.uvs,
+        indices: surface.indices,
+        metrics: surface.metrics,
+        skin: surface.skin,
+        masculine: surface.masculine,
+        garmentShade: fabricShade,
+        skinSource: {
+          data: surface.skinMaps.colorData,
+          width: surface.skinMaps.width,
+          height: surface.skinMaps.height,
+          average: surface.skinMaps.sourceAverage,
+        },
+      },
+      look,
+      size,
+    ),
+  );
+  context.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.flipY = false;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  // The modular garment painter writes into the tightly packed Rocketbox body
+  // atlas. Nearest sampling keeps UV island borders from bleeding neighbouring
+  // skin/garment colours across seams (mipmaps are disabled for the same reason).
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.NearestFilter;
+  texture.magFilter = THREE.NearestFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function styleForCategory(category: string): OutfitStyle {
+  if (category === "sportswear") return "sports";
+  if (category === "swimwear") return "bikini";
+  if (category === "underwear") return "bra";
+  return "light";
+}
+
+export function applyCharacterLook(
+  surface: OutfitSurface,
+  look: CharacterGarmentLook,
+  skinHex: string,
+  size = 1024,
+): void {
+  const key = [
+    look.category,
+    look.top,
+    look.bottom,
+    look.topColor.join(","),
+    look.bottomColor.join(","),
+    look.accentColor.join(","),
+    look.secondaryColor.join(","),
+    skinHex,
+    size,
+  ].join("|");
+  if (surface.activeCharacterKey === key && surface.material) return;
+  surface.skinHex = skinHex;
+  surface.skin = hexToRgb(skinHex);
+  disposeActiveMaterial(surface);
+  const token = ++surface.loadToken;
+  const texture = paintCharacterTexture(surface, look, size);
+  if (!texture) return;
+  const material = new THREE.MeshStandardMaterial({
+    name: `character_${look.category}_${look.top}`,
+    map: texture,
+    roughness: 0.88,
+    metalness: 0,
+    envMapIntensity: 0.85,
+  });
+  surface.mesh.material = material;
+  surface.material = material;
+  surface.mapTexture = texture;
+  surface.activeCharacterKey = key;
+  surface.activeSkinHex = skinHex;
+  const style = styleForCategory(look.category);
+  void loadStyleMaps(surface.kind, style)
+    .then((maps) => {
+      if (surface.loadToken !== token || surface.material !== material) {
+        maps.dispose();
+        return;
+      }
+      surface.styleMaps = maps;
+      material.normalMap = maps.normalTexture;
+      material.normalScale.set(1.15, 1.15);
+      material.roughnessMap = maps.roughnessTexture;
+      material.roughness = 1;
+      material.needsUpdate = true;
+    })
+    .catch(() => {
+      // Colour-only material remains if auxiliary maps fail to load.
+    });
+}
+
+export interface CharacterHeadLook {
+  skin: Rgb;
+  hair: Rgb;
+  highlight: Rgb | null;
+  eye: Rgb | null;
+  lip: Rgb | null;
+}
+
+const SOURCE_HEAD_AVERAGE: Readonly<Record<SkinKind, Rgb>> = {
+  female: [191, 142, 106],
+  male: [203, 149, 117],
+};
+
+const SOURCE_HAIR_LUMINANCE: Readonly<Record<SkinKind, number>> = {
+  female: 97,
+  male: 85,
+};
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Generates a recoloured head/face texture from the clean Rocketbox head map:
+ * skin shading is preserved channel-wise, hair keeps strand detail with optional
+ * highlights, and eye/lip pixels can be tinted independently. Semantic masks are
+ * derived from the fixed clean base maps so hairline/neck seams stay clean.
+ */
+export function paintCharacterHeadTexture(
+  skinMaps: SkinTextureSet,
+  kind: SkinKind,
+  look: CharacterHeadLook,
+  size = 1024,
+): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const image = skinMaps.headColorTexture.image as CanvasImageSource | undefined;
+  if (!image) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(image, 0, 0, size, size);
+  const imageData = context.getImageData(0, 0, size, size);
+  const data = imageData.data;
+  const baseSkin = SOURCE_HEAD_AVERAGE[kind];
+  const baseHairLum = SOURCE_HAIR_LUMINANCE[kind];
+  const [skinR, skinG, skinB] = look.skin;
+  const [hairR, hairG, hairB] = look.hair;
+  const mask = skinMaps.headMask;
+
+  for (let y = 0; y < size; y++) {
+    const ny = y / size;
+    for (let x = 0; x < size; x++) {
+      const nx = x / size;
+      const index = (y * size + x) * 4;
+      const r = data[index]!;
+      const g = data[index + 1]!;
+      const b = data[index + 2]!;
+      if (r + g + b < 32) continue;
+      if (!mask) continue;
+
+      const mx = Math.min(mask.width - 1, Math.floor(nx * mask.width));
+      const my = Math.min(mask.height - 1, Math.floor(ny * mask.height));
+      const mi = (my * mask.width + mx) * 4;
+      const third = mask.data[mi + 2]! / 255;
+      const inEyeIsland = nx > 0.15 && nx < 0.37 && ny > 0.8;
+      const hairW = mask.data[mi]! / 255;
+      const skinW = mask.data[mi + 1]! / 255;
+      const eyeW = inEyeIsland ? third : 0;
+      const lipW = inEyeIsland ? 0 : third;
+
+      const rr = Math.max(0.22, Math.min(1.75, r / baseSkin[0]));
+      const gr = Math.max(0.22, Math.min(1.75, g / baseSkin[1]));
+      const br = Math.max(0.22, Math.min(1.75, b / baseSkin[2]));
+      let tr = r;
+      let tg = g;
+      let tb = b;
+
+      if (skinW > 0) {
+        const mix = Math.min(1, skinW);
+        tr += (skinR * rr - tr) * mix;
+        tg += (skinG * gr - tg) * mix;
+        tb += (skinB * br - tb) * mix;
+      }
+      if (hairW > 0) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const ratio = lum / baseHairLum;
+        const factor = Math.max(0.16, Math.min(1.7, 0.34 + 0.78 * ratio));
+        let hr = hairR * factor;
+        let hg = hairG * factor;
+        let hb = hairB * factor;
+        if (look.highlight) {
+          const highlightMix = smoothstep(1.05, 1.5, ratio) * 0.72;
+          hr += (look.highlight[0] - hr) * highlightMix;
+          hg += (look.highlight[1] - hg) * highlightMix;
+          hb += (look.highlight[2] - hb) * highlightMix;
+        }
+        const mix = Math.min(1, hairW);
+        tr += (hr - tr) * mix;
+        tg += (hg - tg) * mix;
+        tb += (hb - tb) * mix;
+      }
+      if (lipW > 0 && look.lip) {
+        const lipLum = Math.max(0.45, Math.min(1.25, 0.95 + (r + g + b) / 765));
+        const mix = Math.min(1, lipW * 0.62);
+        tr += (look.lip[0] * lipLum - tr) * mix;
+        tg += (look.lip[1] * lipLum - tg) * mix;
+        tb += (look.lip[2] * lipLum - tb) * mix;
+      }
+      if (eyeW > 0 && look.eye) {
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 160;
+        const factor = Math.max(0.35, Math.min(1.5, 0.55 + lum * 0.85));
+        const mix = Math.min(1, eyeW);
+        tr += (look.eye[0] * factor - tr) * mix;
+        tg += (look.eye[1] * factor - tg) * mix;
+        tb += (look.eye[2] * factor - tb) * mix;
+      }
+
+      if (hairW + skinW + eyeW + lipW <= 0) continue;
+      data[index] = clamp(tr, 0, 255);
+      data[index + 1] = clamp(tg, 0, 255);
+      data[index + 2] = clamp(tb, 0, 255);
+    }
+  }
+  context.putImageData(imageData, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.flipY = false;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export function restoreOutfit(surface: OutfitSurface): void {

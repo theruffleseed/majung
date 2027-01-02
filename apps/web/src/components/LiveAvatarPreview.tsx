@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import type { AvatarConfig } from "@maju-ng/shared-types";
+import type { AvatarPerformanceCue } from "@/lib/avatarReactions";
+import type { AvatarCameraView } from "./AvatarPreview3D";
 import { AvatarPreview } from "./AvatarPreview";
 
 const AvatarPreview3D = dynamic(() => import("./AvatarPreview3D").then((module) => module.AvatarPreview3D), {
@@ -15,10 +17,25 @@ export interface LiveAvatarPreviewProps {
   avatar: AvatarConfig;
   clip?: AvatarClipId;
   height?: number;
+  /** Fill a parent-sized container instead of using a fixed pixel height. */
+  fill?: boolean;
+  className?: string;
+  performance?: AvatarPerformanceCue;
+  seated?: boolean;
+  cameraView?: AvatarCameraView;
 }
 
 /** Studio-sized preview used on the avatar editor and in the lobby avatar sheet. */
-export function LiveAvatarPreview({ avatar, clip = "idle", height = 320 }: LiveAvatarPreviewProps) {
+export function LiveAvatarPreview({
+  avatar,
+  clip = "idle",
+  height = 320,
+  fill = false,
+  className = "",
+  performance,
+  seated = false,
+  cameraView,
+}: LiveAvatarPreviewProps) {
   const [ready, setReady] = useState(false);
   const handleReady = useCallback(() => setReady(true), []);
 
@@ -29,8 +46,8 @@ export function LiveAvatarPreview({ avatar, clip = "idle", height = 320 }: LiveA
 
   return (
     <div
-      className="relative w-full overflow-hidden rounded-2xl border border-line bg-[#e8e1d1]"
-      style={{ height }}
+      className={`relative w-full overflow-hidden rounded-2xl border border-line bg-[#e8e1d1] ${fill ? "h-full" : ""} ${className}`}
+      style={fill ? undefined : { height }}
     >
       <div
         aria-hidden={ready}
@@ -38,11 +55,18 @@ export function LiveAvatarPreview({ avatar, clip = "idle", height = 320 }: LiveA
           ready ? "opacity-0" : "opacity-100"
         }`}
       >
-        <AvatarPreview avatar={avatar} height={height >= 300 ? 224 : Math.max(140, height - 42)} />
+        <AvatarPreview avatar={avatar} height={fill ? 224 : height >= 300 ? 224 : Math.max(140, height - 42)} />
         <span className="text-[11px] text-muted">Loading 3D preview...</span>
       </div>
       <div className="relative z-10 h-full w-full">
-        <AvatarPreview3D avatar={avatar} clip={clip} onReady={handleReady} />
+        <AvatarPreview3D
+          avatar={avatar}
+          clip={clip}
+          performance={performance}
+          seated={seated}
+          cameraView={cameraView}
+          onReady={handleReady}
+        />
       </div>
       <span
         aria-hidden={!ready}

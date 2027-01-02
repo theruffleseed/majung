@@ -1,22 +1,33 @@
 "use client";
 
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import type { AvatarConfig } from "@maju-ng/shared-types";
 import { useGameStore } from "@/lib/store";
 import { hasWebGL } from "@/lib/webgl";
+import type { AvatarPerformanceCue } from "@/lib/avatarReactions";
 import { Avatar3D } from "./Avatar3D";
 import { AvatarPreview } from "./AvatarPreview";
 import { StudioEnvironment } from "./StudioEnvironment";
+
+export type AvatarCameraViewName = "front" | "side" | "back";
+
+export interface AvatarCameraView {
+  name: AvatarCameraViewName;
+  nonce: number;
+}
 
 export interface AvatarPreview3DProps {
   avatar: AvatarConfig;
   clip?: AvatarClipId;
   /** Fired once the scene has something visible (or a fallback is shown). */
   onReady?: () => void;
+  performance?: AvatarPerformanceCue;
+  seated?: boolean;
+  cameraView?: AvatarCameraView;
 }
 
 class PreviewErrorBoundary extends Component<
@@ -65,6 +76,28 @@ function FallbackPreview({
   );
 }
 
+function CameraViewSync({ view }: { view?: AvatarCameraView }) {
+  const camera = useThree((state) => state.camera);
+  const controls = useThree((state) => state.controls) as unknown as
+    | { target: THREE.Vector3; update?: () => void }
+    | null;
+  useEffect(() => {
+    if (!view || !(camera instanceof THREE.PerspectiveCamera)) return;
+    const target = new THREE.Vector3(0, 0.02, 0);
+    const distance = 3.25;
+    if (view.name === "front") camera.position.set(0, 0.05, distance);
+    else if (view.name === "side") camera.position.set(distance, 0.05, 0);
+    else camera.position.set(0, 0.05, -distance);
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+    if (controls?.target) {
+      controls.target.copy(target);
+      controls.update?.();
+    }
+  }, [camera, controls, view?.name, view?.nonce]);
+  return null;
+}
+
 /**
  * Live 3D avatar on a neutral studio backdrop. Re-renders immediately as the
  * avatar options change, plays the selected animation clip, and runs the local
@@ -72,7 +105,7 @@ function FallbackPreview({
  * Transparent canvas lets LiveAvatarPreview show its thumbnail until the first
  * model is ready, and WebGL failures fall back to the same visual.
  */
-export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPreview3DProps) {
+export function AvatarPreview3D({ avatar, clip = "idle", onReady, performance, seated = false, cameraView }: AvatarPreview3DProps) {
   const settings = useGameStore((state) => state.settings);
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -175,6 +208,8 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPrevie
             <Avatar3D
               avatar={avatar}
               clip={clip}
+              performance={performance}
+              seated={seated}
               animationsEnabled={settings.avatarAnimations}
               physics={physics}
               reducedMotion={settings.reducedMotion}
@@ -215,6 +250,7 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPrevie
               controls.object.position.z += dz;
             }}
           />
+          <CameraViewSync view={cameraView} />
         </Canvas>
       </PreviewErrorBoundary>
     </div>

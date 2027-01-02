@@ -51,3 +51,28 @@ Missing assets / follow-up: authored body-shape blend shapes, facial-shape blend
 - Existing engine/rules/server/avatar/voice tests and workspace typecheck.
 - Browser visual checks (Chromium/Xvfb): Character Studio desktop + mobile portrait, front/side/rear views, body presets, skin/hair/eye/lip changes, outfits, accessories, expressions, reactions/dance and sitting pose, table rendering with customised avatars, save/cancel/randomise/reset.
 - Production web build (`next build --webpack`). No production deployment.
+
+## Implementation result
+
+Implemented end-to-end on `feat/physical-table-ux-phase-0`:
+
+- **Character Studio** (`/avatar` and in-room `AvatarSheet` overlay): full-body 3D preview with drag-rotate, pinch/wheel zoom, front/side/rear camera shortcuts, preview motion/expression buttons, category tabs, collapsible sections, sliders, presets, colour swatches, randomise/reset, live draft, Cancel and confirmed Save.
+- **Body**: six primary presets (Slim, Athletic, Average, Muscular, Curvy, Fuller build) plus 12 proportion sliders (height, build, shoulders, waist, hips, arms, legs, thigh, calf, chest volume/width/projection where supported). Deformation is smooth rest-pose vertex deformation on the continuous body mesh, with animation skeleton/material/expressions preserved.
+- **Skin/appearance**: 7 skin tones × 3 undertones, four appearance-style starting presets, lip tint palette and eye colours. Head/body textures use semantic masks (`outfit/female_head_masks.webp`, `male_head_masks.webp`) generated from the clean Rocketbox maps so hair, skin, iris and lip recolouring preserve photographic shading.
+- **Hair**: 12 hair colours, 6 highlight/two-tone options; baked hairstyle limitation documented in UI.
+- **Clothing**: Everyday, Sportswear, Swimwear and Underwear collections with model-compatible tops/bottoms, complete dress/one-piece handling, independent top/bottom/accent/secondary colours, 8 preset colour combinations and up to 8 locally saved outfits.
+- **Accessories**: bone-attached procedural glasses, earrings, necklace, bracelet, watch, headband, hair clip, cap, songkok and kain.
+- **Configuration**: versioned `AvatarConfig` v2 with nested `appearance`, `bodyParams`, `hair`, `outfit`, `accessories`; legacy flat fields synchronised for backwards compatibility. Migration and server/client allow-list validation in `@maju-ng/avatar-system`.
+- **Multiplayer**: existing profile/lobby sync path sends the normalised v2 config; lobby peers receive body, appearance, hair, outfit and accessory choices.
+- **Missing assets documented**: authored facial-shape blend shapes (face/eye/nose/lip shape sliders), modular rigged hairstyles, and separate skinned cloth meshes remain unavailable in the shipped Rocketbox assets; the studio shows these capability notes instead of fake controls. Garments are texture-painted onto the continuous body surface, avoiding mesh clipping/penetration and following body deformation.
+
+### Verification (executed)
+
+- `pnpm -r typecheck` passed.
+- `pnpm --filter @maju-ng/avatar-system test`: 11/11 passed.
+- `pnpm --filter @maju-ng/web test`: 70/70 passed.
+- `pnpm --filter @maju-ng/game-server test`: 24/24 passed.
+- `pnpm --filter @maju-ng/shared-types test`: 4/4 passed.
+- Production web build (`next build --webpack`) passed.
+- Chromium/Xvfb visual check: desktop Character Studio, mobile portrait layout, accessory preview, body/skin/hair/outfit changes, randomise and Save flow with persisted v2 profile; no console/page errors. Mobile interactive smoke selected presets, hair colour, accessories, randomised and saved successfully.
+- Performance: model/geometry is loaded once per session; body sliders only recompute vertex arrays (no texture repaint/model reload); generated textures are 1024px (512 on low detail) and disposed on look/unmount; semantic head masks are loaded once and cached per gender.

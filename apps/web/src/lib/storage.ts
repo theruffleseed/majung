@@ -1,5 +1,5 @@
 import { normalizeAvatarConfig, DEFAULT_AVATAR } from "@maju-ng/avatar-system";
-import type { AvatarConfig } from "@maju-ng/shared-types";
+import type { AvatarConfig, AvatarOutfitConfig } from "@maju-ng/shared-types";
 import {
   DEFAULT_TURN_SECONDS,
   NEXT_HAND_MAX_SECONDS,
@@ -50,8 +50,17 @@ const KEYS = {
   profile: "majung.profile.v1",
   settings: "majung.settings.v1",
   playerId: "majung.playerId.v1",
+  outfits: "majung.outfits.v1",
   sessionPrefix: "majung.session.v1.",
 };
+
+export interface SavedOutfit {
+  id: string;
+  label: string;
+  outfit: AvatarOutfitConfig;
+  model?: string;
+  savedAt: number;
+}
 
 export const DEFAULT_SETTINGS: LocalSettings = {
   tableMode: "3d",
@@ -199,6 +208,58 @@ export function loadSettings(): LocalSettings {
 
 export function saveSettings(settings: LocalSettings): void {
   writeJson(KEYS.settings, settings);
+}
+
+export function loadSavedOutfits(): SavedOutfit[] {
+  const raw = readJson<unknown>(KEYS.outfits);
+  if (!Array.isArray(raw)) return [];
+  const out: SavedOutfit[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    if (typeof record.id !== "string" || typeof record.label !== "string" || !record.outfit) continue;
+    const normalized = normalizeAvatarConfig({
+      ...DEFAULT_AVATAR,
+      model: typeof record.model === "string" ? record.model : DEFAULT_AVATAR.model,
+      outfit: record.outfit,
+    });
+    out.push({
+      id: record.id.slice(0, 64),
+      label: record.label.slice(0, 32),
+      outfit: normalized.outfit!,
+      model: normalized.model,
+      savedAt: typeof record.savedAt === "number" ? record.savedAt : Date.now(),
+    });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+export function saveCharacterOutfit(
+  label: string,
+  outfit: AvatarOutfitConfig,
+  now = Date.now(),
+  model = DEFAULT_AVATAR.model,
+): SavedOutfit[] {
+  const existing = loadSavedOutfits();
+  const clean = label.trim().slice(0, 32) || `Outfit ${existing.length + 1}`;
+  const normalized = normalizeAvatarConfig({ ...DEFAULT_AVATAR, model, outfit });
+  const entry: SavedOutfit = {
+    id: randomId("outfit_"),
+    label: clean,
+    outfit: normalized.outfit!,
+    model: normalized.model,
+    savedAt: now,
+  };
+  const next = [entry, ...existing].slice(0, 8);
+  writeJson(KEYS.outfits, next);
+  return next;
+}
+
+export function deleteSavedOutfit(id: string): SavedOutfit[] {
+  const next = loadSavedOutfits().filter((entry) => entry.id !== id);
+  writeJson(KEYS.outfits, next);
+  return next;
 }
 
 export function normalizeRoomInput(raw: string): string {

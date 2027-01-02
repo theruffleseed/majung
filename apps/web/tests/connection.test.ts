@@ -351,7 +351,7 @@ describe("web client connection layer against the real game server", () => {
     assert.match(canHostStart(useGameStore.getState().room).reason, /ready up/);
 
     // Same path as AvatarSheet: change the store, then push the profile.
-    const changedAvatar: AvatarConfig = { ...DEFAULT_AVATAR, hat: "cap" };
+    const changedAvatar: AvatarConfig = { ...DEFAULT_AVATAR, accessories: ["cap"] };
     useGameStore.getState().setAvatar(changedAvatar);
     assert.equal(sendProfile(useGameStore.getState().profile), true);
     await waitFor(

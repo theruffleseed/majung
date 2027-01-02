@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { DEFAULT_AVATAR } from "@maju-ng/avatar-system";
+import { DEFAULT_AVATAR, normalizeAvatarConfig } from "@maju-ng/avatar-system";
 import type {
   ChatMessage,
   GameSnapshot,
@@ -87,13 +87,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   setAvatarField: (key, value) => {
-    const profile = { ...get().profile, avatar: { ...get().profile.avatar, [key]: value } };
+    const current = get().profile.avatar;
+    const draft: Record<string, unknown> = { ...current, [key]: value };
+    if (key === "skin") {
+      draft.appearance = { ...(current.appearance ?? {}), skinTone: value, preset: "custom" };
+    } else if (key === "hairColor") {
+      draft.hair = { ...(current.hair ?? {}), color: value };
+    } else if (key === "topColor" || key === "bottomColor" || key === "accentColor") {
+      draft.outfit = { ...(current.outfit ?? {}), [key]: value };
+    }
+    const profile = { ...get().profile, avatar: normalizeAvatarConfig(draft) };
     set({ profile });
     if (get().hydrated) saveProfile(profile);
   },
 
   setAvatar: (avatar) => {
-    const profile = { ...get().profile, avatar };
+    const profile = { ...get().profile, avatar: normalizeAvatarConfig(avatar) };
     set({ profile });
     if (get().hydrated) saveProfile(profile);
   },

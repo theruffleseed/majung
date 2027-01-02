@@ -116,3 +116,14 @@ Phases are ordered so each one leaves a testable artefact. Status is updated as 
 - [x] Bounded/expiring per-seat caption state in `useAvatarReactions` with timer cleanup and reconnect/hand reset clearing.
 - [x] `VoiceCaptionLayer` over both 3D and 2D tables (relative seat placement, Mandarin + translation, `zh-Hans`, polite live region, non-blocking).
 - [x] Tests for caption reducer bounds/expiry, muted-line caption selection, storage persistence and VoiceCaptionLayer SSR rendering.
+
+
+## Phase 12 — Character Studio (Phase 9 UX request)
+
+- [x] Asset capability audit and documented matrix (`docs/CHARACTER_STUDIO_PLAN.md`, `docs/AVATAR_SYSTEM.md`).
+- [x] Versioned AvatarConfig v2 with migration, numeric clamping, allow-listed catalogues and legacy field sync.
+- [x] Dedicated `/avatar` Character Studio plus in-room studio sheet: full-body preview, camera shortcuts, motion/expression previews, collapsible mobile panels, category tabs, sliders/presets/swatches, randomise/reset, saved outfits, Save/Cancel.
+- [x] Body proportion deformation, skin/undertone/eye/lip/texture masking, hair colour/highlights, modular painted outfits, procedural bone-attached accessories.
+- [x] Multiplayer lobby sync via normalised profile payloads; saved outfit/profile persistence.
+- [x] Tests: avatar-system 11, web 70, game-server 24, shared-types 4; workspace typecheck and web production build; Chromium desktop/mobile interactive checks.
+- [ ] Authored facial-shape blend shapes, modular rigged hairstyles and separate skinned garment meshes for future asset phase.

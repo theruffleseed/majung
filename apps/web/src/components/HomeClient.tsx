@@ -197,7 +197,7 @@ export function HomeClient({ initialCode = "", joinFirst = false }: HomeClientPr
               </p>
             ) : null}
             <Link href="/avatar?next=/" className="btn btn-secondary btn-sm mt-3">
-              Change avatar
+              Character Studio
             </Link>
           </div>
         </section>

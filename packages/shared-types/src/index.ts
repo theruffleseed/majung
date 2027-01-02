@@ -31,12 +31,53 @@ export const TURN_SECOND_OPTIONS = [15, 25, 40] as const;
 
 export type AvatarPersonality = "playful" | "tsundere" | "elegant";
 
+export interface AvatarAppearanceConfig {
+  preset: string;
+  skinTone: string;
+  undertone: "warm" | "neutral" | "cool";
+  eyeColor: string;
+  lipColor: string;
+}
+
+export interface AvatarBodyParams {
+  height: number;
+  build: number;
+  shoulders: number;
+  waist: number;
+  hips: number;
+  arms: number;
+  legs: number;
+  thigh: number;
+  calf: number;
+  chestVolume: number;
+  chestWidth: number;
+  chestProjection: number;
+}
+
+export interface AvatarHairConfig {
+  style: string;
+  color: string;
+  highlights: string;
+}
+
+export interface AvatarOutfitConfig {
+  category: string;
+  top: string;
+  bottom: string;
+  topColor: string;
+  bottomColor: string;
+  accentColor: string;
+  secondaryColor: string;
+}
+
 export interface AvatarConfig {
+  /** Normalised character config schema version (Phase 9 v2). */
+  version?: number;
   /** Mesh model id from @maju-ng/avatar-system (self-hosted realistic preset). */
   model?: string;
   /** Expressive personality profile used for reactions and voice delivery. */
   personality?: AvatarPersonality;
-  /** Legacy styling metadata retained for profile compatibility. */
+  /** Legacy flat styling metadata retained and kept in sync for profile compatibility. */
   body: string;
   skin: string;
   hairStyle: string;
@@ -46,6 +87,11 @@ export interface AvatarConfig {
   accentColor: string;
   accessory: "none" | "glasses" | "headband" | "earrings";
   hat: "none" | "songkok" | "cap" | "kain";
+  appearance?: AvatarAppearanceConfig;
+  bodyParams?: AvatarBodyParams;
+  hair?: AvatarHairConfig;
+  outfit?: AvatarOutfitConfig;
+  accessories?: string[];
 }
 
 export interface RoomSettings {

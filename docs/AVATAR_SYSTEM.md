@@ -213,3 +213,25 @@ through `normalizeAvatarConfig`.
 - Reduced motion and Avatar animations off hide facial/gesture layers and pause avatar animation; voice remains independently controlled. 2D/WebGL fallback displays the 2D table without 3D expressions, while the reaction controller/voice still runs.
 - At most one active cue per seat, bounded queue, cached audio handles and no per-frame React state updates keep the existing table interaction responsive. The runtime gesture sampler uses a preallocated bone buffer (`sampleAvatarGestureInto`) so three avatars do not allocate objects each frame; the legacy allocating wrapper remains for tests. Voice clips are not downloaded at page mount: the first pointer/key gesture unlocks and preloads when voice is enabled, while playback lazily loads/caches individual clips. `RocketboxAvatar3D` disposes face controllers with each loaded avatar; voice elements/listeners/timers are cleaned up on unmount.
 
+
+
+## Phase 9 — Character Studio and advanced customisation
+
+### Config v2
+
+`AvatarConfig` now carries `version: 2` plus structured `appearance`, `bodyParams`, `hair`, `outfit` and `accessories` fields while keeping the legacy flat fields (`body`, `skin`, `hairStyle`, `hairColor`, top/bottom/accent colours, `accessory`, `hat`) synchronised for older profiles. `normalizeAvatarConfig` migrates legacy profiles, clamps all numeric ranges 0–1 and only accepts allow-listed ids. Both client and game server run the normaliser; multiplayer lobby snapshots therefore contain the same documented config without arbitrary asset paths.
+
+Catalogues live in `@maju-ng/avatar-system`: 2 models (`Female_Adult_08`/Mira, `Male_Adult_08`/Adam), 6 body presets + 12 channels, 7 skin tones × 3 undertones, 4 appearance-style presets, 12 hair colours, 6 highlight colours, 6 eye colours, 6 lip colours, model-filtered modular outfits across Everyday/Sportswear/Swimwear/Underwear, independent colour palettes with 8 combinations, 10 accessories, 6 character starting presets (3 per model), deterministic-friendly randomisers and saved-outfit helpers.
+
+### Rendering pipeline
+
+- `RocketboxAvatar3D` renders the clean Rocketbox `Outfit_Female` / `Outfit_Male` base (same 80-bone rig and 67 ARKit facial blendshapes as the original presets) so appearance/outfit/body customisation stays on the existing avatar system.
+- `lib/characterBody.ts` captures bind-pose skinning transforms and skin-weight regions once, then deforms the continuous body/head meshes for height, build, shoulders, waist, hips, arms, leg length, thigh/calf, and smooth bilateral chest volume/width/projection. Skeleton clips, expressions, gestures/dances and seated table pose are untouched.
+- `lib/rocketboxOutfit.ts` extends the existing outfit painter with `paintCharacterPixels` / `applyCharacterLook` for modular outfits and skin retinting, plus `paintCharacterHeadTexture` driven by the semantic masks in `public/avatars/rocketbox/outfit/*_head_masks.webp` (R=hair, G=skin, B=iris/lips). Generated textures use nearest sampling (no atlas seam bleed) and are disposed on look changes/unmount.
+- `components/CharacterAccessories3D.tsx` adds procedural bone-attached accessories that follow the head/neck/wrist bones through idle, reactions, dances and seated poses.
+- Body proportions also select the nearest supported NatuPy soft-body volume table; existing soft-body physics, expressions, seated pose, reactions and Mandarin caption/voice pipeline remain compatible.
+- `components/CharacterStudio.tsx` powers `/avatar` and the in-room `AvatarSheet` with a live draft: Save commits/persists/broadcasts, Cancel leaves the saved character unchanged.
+
+### Asset capability limitations
+
+The shipped GLBs contain no permanent facial-shape morph targets, no modular rigged hair meshes and no separate cloth meshes. The studio therefore exposes eye colour, lip makeup and hair colour/highlights, while facial-shape, hairstyle-geometry and separate-garment controls are documented as requiring new assets rather than shown as non-functional sliders. Garments are painted on the continuous skinned body surface, which conforms to body sliders and animations without mesh clipping.

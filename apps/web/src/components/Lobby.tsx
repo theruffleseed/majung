@@ -188,7 +188,7 @@ export function Lobby({ room, seat, isHost }: LobbyProps) {
                     className="btn btn-ghost-dark btn-sm w-full"
                     onClick={() => openSheet("avatar")}
                   >
-                    Change avatar
+                    Character Studio
                   </button>
                 </div>
               ) : null}
