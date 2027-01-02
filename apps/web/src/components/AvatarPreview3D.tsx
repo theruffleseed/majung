@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -78,6 +78,7 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPrevie
   const [error, setError] = useState<string | null>(null);
   const [contextLost, setContextLost] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
 
   useEffect(() => {
     setWebgl(hasWebGL());
@@ -182,9 +183,12 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPrevie
             />
           </group>
           <OrbitControls
+            ref={controlsRef}
             makeDefault
             target={[0, 0, 0]}
-            enablePan={false}
+            enablePan
+            screenSpacePanning
+            panSpeed={0.85}
             enableDamping
             dampingFactor={0.08}
             rotateSpeed={0.8}
@@ -193,6 +197,22 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPrevie
             maxDistance={5}
             minPolarAngle={Math.PI * 0.22}
             maxPolarAngle={Math.PI * 0.6}
+            onChange={() => {
+              const controls = controlsRef.current;
+              if (!controls) return;
+              const target = controls.target;
+              const maxPan = 0.75;
+              const length = target.length();
+              if (length <= maxPan) return;
+              const scale = maxPan / length;
+              const dx = target.x * (scale - 1);
+              const dy = target.y * (scale - 1);
+              const dz = target.z * (scale - 1);
+              target.set(target.x + dx, target.y + dy, target.z + dz);
+              controls.object.position.x += dx;
+              controls.object.position.y += dy;
+              controls.object.position.z += dz;
+            }}
           />
         </Canvas>
       </PreviewErrorBoundary>

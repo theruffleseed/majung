@@ -50,7 +50,7 @@ export function LiveAvatarPreview({ avatar, clip = "idle", height = 320 }: LiveA
           ready ? "opacity-100" : "opacity-0"
         }`}
       >
-        Drag to rotate. Pinch or scroll to zoom.
+        Drag to rotate. Pinch to zoom. Two-finger drag to pan.
       </span>
     </div>
   );
