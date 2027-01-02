@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ComponentRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { ClientGameState, LobbyView, ReactionMessage, Seat, TileKind } from "@maju-ng/shared-types";
 import type { Meld } from "@maju-ng/mahjong-engine";
@@ -15,6 +16,23 @@ import { getBackTexture, getFaceTexture } from "@/lib/tileTexture";
 const TABLE_RADIUS = 3.18;
 const TABLE_TOP = 0.16;
 const TWO_PI = Math.PI * 2;
+const TABLE_CAMERA_TARGET: [number, number, number] = [0, 0.7, -0.2];
+
+function clampViewTarget(controls: ComponentRef<typeof OrbitControls> | null): void {
+  if (!controls) return;
+  const target = controls.target;
+  const x = THREE.MathUtils.clamp(target.x, -3.6, 3.6);
+  const y = THREE.MathUtils.clamp(target.y, 0, 1.8);
+  const z = THREE.MathUtils.clamp(target.z, -2.6, 2.1);
+  const dx = x - target.x;
+  const dy = y - target.y;
+  const dz = z - target.z;
+  if (dx === 0 && dy === 0 && dz === 0) return;
+  target.set(x, y, z);
+  controls.object.position.x += dx;
+  controls.object.position.y += dy;
+  controls.object.position.z += dz;
+}
 
 export interface Table3DProps {
   game: ClientGameState;
@@ -358,6 +376,24 @@ function reactionBySeatHas(map: Map<Seat, number>, seat: Seat): boolean {
 export default function Table3D({ game, lobby, viewer, reactions, soloBots = false }: Table3DProps) {
   const settings = useGameStore((state) => state.settings);
   const dpr: number | [number, number] = settings.quality === "low" ? 1 : [1, 2];
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const attachControls = useCallback((controls: ComponentRef<typeof OrbitControls> | null) => {
+    controlsRef.current = controls;
+    if (!controls) return;
+    const c = controls as unknown as {
+      touches?: { ONE?: number; TWO?: number };
+      mouseButtons?: { LEFT?: number; MIDDLE?: number; RIGHT?: number };
+    };
+    // Map-style navigation: one-finger/left-drag pans, pinch/wheel zooms.
+    if (c.touches) {
+      c.touches.ONE = THREE.TOUCH.PAN;
+      c.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+    }
+    if (c.mouseButtons) {
+      c.mouseButtons.LEFT = THREE.MOUSE.PAN;
+      c.mouseButtons.RIGHT = THREE.MOUSE.PAN;
+    }
+  }, []);
 
   return (
     <div className="h-full w-full" aria-label="3D mahjong table">
@@ -373,6 +409,22 @@ export default function Table3D({ game, lobby, viewer, reactions, soloBots = fal
         style={{ touchAction: "none" }}
       >
         <Scene game={game} lobby={lobby} viewer={viewer} reactions={reactions} soloBots={soloBots} />
+        <OrbitControls
+          ref={attachControls}
+          makeDefault
+          target={TABLE_CAMERA_TARGET}
+          enableRotate={false}
+          enablePan
+          screenSpacePanning
+          enableZoom
+          zoomSpeed={0.85}
+          panSpeed={0.85}
+          enableDamping
+          dampingFactor={0.1}
+          minDistance={1.4}
+          maxDistance={10}
+          onChange={() => clampViewTarget(controlsRef.current)}
+        />
       </Canvas>
     </div>
   );

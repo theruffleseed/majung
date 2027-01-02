@@ -242,7 +242,10 @@ export function SoloClient() {
           })}
         </div>
         <div className="flex min-h-[260px] flex-1 flex-col">
-          <div className="px-3 pb-1 text-xs text-[#b9c9c1]">Hand {game.handNumber} · {game.phase.replaceAll("_", " ")} · Wall {view.wallRemaining} · Turn: {["You", "Bot 1", "Bot 2"][game.turnSeat]}</div>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 pb-1 text-xs text-[#b9c9c1]">
+            <span>Hand {game.handNumber} · {game.phase.replaceAll("_", " ")} · Wall {view.wallRemaining} · Turn: {["You", "Bot 1", "Bot 2"][game.turnSeat]}</span>
+            <span className="text-[10px] text-[#7f9a92]">Pinch/scroll to zoom · drag to pan</span>
+          </div>
           <div className="relative min-h-[280px] flex-1">
             <div className="absolute inset-0">
               <Table3D game={view} lobby={null} viewer={HUMAN} reactions={reactions} soloBots />
