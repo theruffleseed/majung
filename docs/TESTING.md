@@ -108,6 +108,7 @@ the server-side timeout durations (production default is 1):
     profile/player-id/session round trips, fan list deduplication, sway drive frame shape.
   - `tests/hand3d.test.ts`: visual hand ID reconciliation across sorts/draws/removals, the 3D hand interaction state machine (tap, drag, target, pending, rejection, cancel) and seat arc placement.
   - `tests/tableSequence.test.ts`: explicit wall layout, draw/tail-replacement origins, event-order animation queue, claimed-discard meld transition and reconnect/new-hand replay suppression.
+  - `tests/claims.test.tsx`: sanitized claim option rendering (Win/Pong/Kong/Chow/Pass), contributing tiles, Fei substitutions, distinct Chow alternatives, robbery options, timeout countdown and disabled choices.
   - `tests/render.test.tsx`: server-side render smoke tests for the avatar preview and editor, hand
     strip, action bar (self turn, claim and robbery choices), 2D table and result panel. These
     catch render-time crashes and missing labels without needing a browser.

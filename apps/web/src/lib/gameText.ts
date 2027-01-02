@@ -126,6 +126,18 @@ export function describeClaim(option: ClaimOption): string {
   return parts.join(", ");
 }
 
+/** Whole seconds left on a server deadline, or null when there is no deadline. */
+export function deadlineSeconds(deadlineAt: number | undefined, now: number): number | null {
+  if (deadlineAt === undefined) return null;
+  return Math.max(0, Math.ceil((deadlineAt - now) / 1000));
+}
+
+function deadlineSuffix(deadlineAt: number | undefined, now: number): string {
+  const seconds = deadlineSeconds(deadlineAt, now);
+  if (seconds === null) return "";
+  return seconds > 0 ? ` · ${seconds}s` : " · time up";
+}
+
 /** Short line shown above the table explaining what the viewer is waiting for. */
 export function tableStatusLine(
   snapshot: GameSnapshot,
@@ -138,18 +150,20 @@ export function tableStatusLine(
   const name = (seat: Seat) => seatName(lobby, seat);
   if (game.phase === "ROUND_COMPLETED") return "Hand finished";
   if (game.phase === "CLAIM_WINDOW" && game.claimWindow) {
-    if (choices.claimOption) return "Choose whether to claim the discard";
+    const suffix = deadlineSuffix(snapshot.turnDeadlineAt, now);
+    if (choices.claimOption) return `Choose whether to claim the discard${suffix}`;
     const responded = game.claimWindow.respondedSeats.includes(viewer);
-    if (responded) return "Waiting for the other players";
-    if (game.claimWindow.eligibleSeats.includes(viewer)) return "Choose whether to claim the discard";
-    return `Waiting for a claim on ${tileName(game.claimWindow.tile)}`;
+    if (responded) return `Waiting for the other players${suffix}`;
+    if (game.claimWindow.eligibleSeats.includes(viewer)) return `Choose whether to claim the discard${suffix}`;
+    return `Waiting for a claim on ${tileName(game.claimWindow.tile)}${suffix}`;
   }
   if (game.phase === "ROBBERY_WINDOW" && game.robberyWindow) {
-    if (choices.robberyCanWin !== undefined) return "You can rob the added Kong";
-    return "Waiting for robbery responses";
+    const suffix = deadlineSuffix(snapshot.turnDeadlineAt, now);
+    if (choices.robberyCanWin !== undefined) return `You can rob the added Kong${suffix}`;
+    return `Waiting for robbery responses${suffix}`;
   }
   if (game.turnSeat === viewer) {
-    const remaining = snapshot.turnDeadlineAt ? Math.max(0, Math.ceil((snapshot.turnDeadlineAt - now) / 1000)) : null;
+    const remaining = deadlineSeconds(snapshot.turnDeadlineAt, now);
     return remaining !== null ? `Your turn, ${remaining}s` : "Your turn";
   }
   return `${name(game.turnSeat)}'s turn`;

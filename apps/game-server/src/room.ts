@@ -638,17 +638,21 @@ export class MahjongRoom extends Room {
   }
 
   private scheduleClaimTimer(): void {
+    const ms = this.scaledMs(CLAIM_WINDOW_SECONDS * 1000);
+    this.turnDeadlineAt = Date.now() + ms;
     this.claimTimer = this.clock.setTimeout(() => {
       this.claimTimer = undefined;
       this.timeoutClaimWindow();
-    }, this.scaledMs(CLAIM_WINDOW_SECONDS * 1000));
+    }, ms);
   }
 
   private scheduleRobberyTimer(): void {
+    const ms = this.scaledMs(ROBBERY_WINDOW_SECONDS * 1000);
+    this.turnDeadlineAt = Date.now() + ms;
     this.robberyTimer = this.clock.setTimeout(() => {
       this.robberyTimer = undefined;
       this.timeoutRobberyWindow();
-    }, this.scaledMs(ROBBERY_WINDOW_SECONDS * 1000));
+    }, ms);
   }
 
   private handKey(state: GameState): string {

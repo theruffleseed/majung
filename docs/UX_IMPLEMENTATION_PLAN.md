@@ -1,6 +1,6 @@
 # Physical Table UX — Implementation Plan
 
-**Status:** Phase 0 complete; Phase 1 foundation, Phase 2 integrated hand and Phase 3 table sequence implemented. Real-device acceptance still pending.  
+**Status:** Phase 0 complete; Phases 1–4 implemented. Real-device acceptance still pending.  
 **Confirmed direction:** physical tile interaction, seat-perspective camera, integrated 3D local hand.
 
 ## 1. Scope and invariants
@@ -110,8 +110,12 @@ Names are guidance, not a mandate. Prefer small extractions over a wholesale sce
 **Acceptance:** event order is preserved; claimed discards fly from the discard area to the claimer meld; reconnect/new-hand snapshots rebuild from current state without replaying old animations; covered by `tests/tableSequence.test.ts` and local browser checks.
 
 ### Phase 4 — Claims and decisions
-Present legal choices and contributing tiles from sanitised claim options; handle Chow alternatives, Pong/Kong/Win, pass, robbery and timeout.  
-**Acceptance:** UI offers only server-provided options and never decides priority/scoring.
+- [x] Render only sanitized server `claimOption` choices in a shared `ClaimChoices` component used by multiplayer `ActionBar` and solo mode: Win with provided fan preview, Kong, every Pong Fei alternative, every Chow alternative and Pass.
+- [x] Show contributing tile faces from the sanitized option payloads (claimed discard, Pong `fromHand`, ordered Chow `tiles`, optional `winPreview.winningHand`) and label Fei substitutions (`Fei as …`).
+- [x] Show robbery options and tile from sanitized `robberyWindow` / `robberyCanWin` with Rob Kong only when allowed, plus Pass.
+- [x] Expose `turnDeadlineAt` for claim and robbery windows from the server and show a live countdown; disable decisions after timeout while the server force-passes.
+- [x] Lock out duplicate decisions while a response is pending; show all choices as disabled with “Time up” after the deadline.
+**Acceptance:** UI renders only server-supplied choices and contributing tiles, never recomputes legality/priority/scoring; Chow alternatives remain distinct; timeouts disable decisions and resolve through the server; covered by `tests/claims.test.tsx`, render tests and server timeout tests.
 
 ### Phase 5 — Results and polish
 Add result choreography, avatar reactions, HUD refinement, audio/haptics and settings.  

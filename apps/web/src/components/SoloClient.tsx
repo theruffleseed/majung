@@ -3,8 +3,9 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { createGame, createNextHand, applyAction, getSelfActions, sortTiles, toClientState, type GameAction, type GameState, type Seat, type TileKind } from "@maju-ng/mahjong-engine";
-import { TileFace } from "@maju-ng/ui";
+import { TileFace, tileName } from "@maju-ng/ui";
 import { HandStrip } from "@/components/HandStrip";
+import { ClaimChoices, RobberyChoices } from "@/components/ClaimChoices";
 import { TopBar } from "@/components/TopBar";
 import { sortedHand } from "@/lib/gameText";
 import { useGameStore } from "@/lib/store";
@@ -198,6 +199,8 @@ export function SoloClient() {
   }
 
   const claim = view.claimOption;
+  const claimTile = view.claimWindow?.tile;
+  const robberyTile = view.robberyWindow?.tile;
   return (
     <div className="flex min-h-dvh flex-col bg-[#10221e] text-[#f4efe4]">
       <TopBar />
@@ -273,14 +276,31 @@ export function SoloClient() {
                 {self?.canOfferFei ? <button className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "OFFER_FEI", seat: HUMAN })}>Offer Fei</button> : null}
                 {self?.concealedKongs.map((tile) => <button key={tile} className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "KONG", seat: HUMAN, tile, mode: "concealed" })}>Kong {tile}</button>)}
                 {self?.addedKongs.map((tile) => <button key={tile} className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "KONG", seat: HUMAN, tile, mode: "added" })}>Add Kong {tile}</button>)}
-                {claim ? <>
-                  {claim.canWin ? <button className="btn btn-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "WIN" } })}>Win</button> : null}
-                  {claim.kong ? <button className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "KONG" } })}>Kong</button> : null}
-                  {claim.pong.map((p) => <button key={p.feiSlots} className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "PONG", feiSlots: p.feiSlots } })}>Pong{p.feiSlots ? ` · ${p.feiSlots} Fei` : ""}</button>)}
-                  {claim.chow.map((c) => <button key={`${c.sequenceStart}-${c.feiSlots}`} className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "CHOW", sequenceStart: c.sequenceStart, feiSlots: c.feiSlots, representKind: c.representKind } })}>Chow {c.sequenceStart}</button>)}
-                  <button className="btn btn-ghost-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "PASS" } })}>Pass</button>
-                </> : null}
-                {view.robberyCanWin !== undefined ? <><button className="btn btn-dark btn-sm" onClick={() => dispatch({ type: "ROBBERY_RESPONSE", seat: HUMAN, response: { type: "WIN" } })} disabled={!view.robberyCanWin}>Rob Kong</button><button className="btn btn-ghost-dark btn-sm" onClick={() => dispatch({ type: "ROBBERY_RESPONSE", seat: HUMAN, response: { type: "PASS" } })}>Pass</button></> : null}
+                {claim && claimTile ? (
+                  <div className="flex w-full flex-col items-center gap-2">
+                    <span className="flex items-center gap-2 text-sm font-medium text-[#f4efe4]">
+                      <TileFace tile={claimTile} height={26} />
+                      <span>Claim {tileName(claimTile)}?</span>
+                    </span>
+                    <ClaimChoices
+                      option={claim}
+                      claimedTile={claimTile}
+                      onResponse={(response) => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response })}
+                    />
+                  </div>
+                ) : null}
+                {view.robberyCanWin !== undefined && robberyTile ? (
+                  <div className="flex w-full flex-col items-center gap-2">
+                    <span className="flex items-center gap-2 text-sm font-medium text-[#f4efe4]">
+                      <TileFace tile={robberyTile} height={26} />
+                      <span>{view.robberyCanWin ? `Rob ${tileName(robberyTile)} to win?` : `${tileName(robberyTile)} was added to a Kong.`}</span>
+                    </span>
+                    <RobberyChoices
+                      canWin={view.robberyCanWin}
+                      onResponse={(response) => dispatch({ type: "ROBBERY_RESPONSE", seat: HUMAN, response })}
+                    />
+                  </div>
+                ) : null}
               </div>
               <div className="sr-only">
                 <HandStrip tiles={hand} canDiscard={canDiscard} forbidden={self?.forbiddenDiscards ?? []} onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })} />
