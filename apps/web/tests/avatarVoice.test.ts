@@ -125,10 +125,15 @@ describe("phase 8 Mandarin voice manifest and manager", () => {
   it("honours voice mute, volume and independent ambient settings", () => {
     const audio = fakeAudioFactory();
     const { voice, state } = manager(audio, { avatarVoice: false });
-    assert.equal(voice.play("victory", "playful").reason, "muted");
+    const muted = voice.play("victory", "playful");
+    assert.equal(muted.reason, "muted");
+    // Captions can still use the selected line even when audio is muted/off.
+    assert.ok(muted.line?.text && muted.line.translation);
+    assert.equal(audio.created.length, 0);
     state.avatarVoice = true;
     state.voiceVolume = 0;
     assert.equal(voice.play("victory", "playful").reason, "muted");
+    assert.equal(audio.created.length, 0);
     state.voiceVolume = 0.4;
     const quiet = voice.play("victory", "playful");
     assert.equal(quiet.played, true);

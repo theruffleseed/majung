@@ -194,6 +194,7 @@ test("storage: settings default safely and adult physics needs confirmation", ()
     // Phase 8 expressive avatar settings persist independently and clamp safely.
     assert.equal(defaults.avatarAnimations, true);
     assert.equal(defaults.avatarVoice, true);
+    assert.equal(defaults.voiceCaptions, true);
     assert.equal(defaults.voiceVolume, 0.7);
     assert.equal(defaults.reactionFrequency, "normal");
     assert.equal(defaults.ambientSounds, true);
@@ -201,6 +202,7 @@ test("storage: settings default safely and adult physics needs confirmation", ()
       ...DEFAULT_SETTINGS,
       avatarAnimations: false,
       avatarVoice: false,
+      voiceCaptions: false,
       voiceVolume: 9,
       reactionFrequency: "extreme" as never,
       ambientSounds: false,
@@ -208,6 +210,7 @@ test("storage: settings default safely and adult physics needs confirmation", ()
     const expressive = loadSettings();
     assert.equal(expressive.avatarAnimations, false);
     assert.equal(expressive.avatarVoice, false);
+    assert.equal(expressive.voiceCaptions, false);
     assert.equal(expressive.voiceVolume, 1);
     assert.equal(expressive.reactionFrequency, "normal");
     assert.equal(expressive.ambientSounds, false);

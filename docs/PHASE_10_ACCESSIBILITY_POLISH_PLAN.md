@@ -27,3 +27,7 @@ existing reaction pipeline.
 ## Constraints
 
 - Presentation only; no engine/protocol/scoring changes; no production deployment in this phase.
+
+## Implementation status
+
+Delivered in `lib/voiceCaptions.ts`, `components/VoiceCaptionLayer.tsx`, `lib/useAvatarReactions.ts`, `lib/avatarVoice.ts`, `lib/storage.ts`, `components/SettingsSheet.tsx`, `components/GameScreen.tsx`, `components/SoloClient.tsx`, `tests/voiceCaptions.test.tsx`, `tests/avatarVoice.test.ts`, `tests/helpers.test.ts` and documentation. All 63 web tests pass; no engine/server/rule changes.

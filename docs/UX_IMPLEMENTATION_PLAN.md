@@ -1,6 +1,6 @@
 # Physical Table UX — Implementation Plan
 
-**Status:** Phase 0 complete; Phases 1–5 implemented; Phase 6 emulated/automated browser validation complete (physical-device sign-off pending); Phase 8 expressive avatar system implemented.  
+**Status:** Phase 0 complete; Phases 1–5 implemented; Phase 6 emulated/automated browser validation complete (physical-device sign-off pending); Phase 8 expressive avatar system and Phase 10 accessibility/caption polish implemented.  
 **Confirmed direction:** physical tile interaction, seat-perspective camera, integrated 3D local hand.
 
 ## 1. Scope and invariants
@@ -143,6 +143,14 @@ Names are guidance, not a mandate. Prefer small extractions over a wholesale sce
 - [x] **8.4 Personalities and manual emotes**: Playful, Tsundere and Elegant profiles stored on normalized `AvatarConfig.personality` with picker UI; existing ChatPanel reactions become cooldown-limited manual avatar emotes seen/heard by all players.
 - [x] **8.5 Settings**: persisted Avatar animations, Avatar voice, Voice volume, Reaction frequency and Ambient character sounds; reduced-motion and animations-off preserve functionality and keep controls usable.
 **Acceptance:** event mappings/target seats/three-player reactions/dedupe/reconnect/priority/queue/cooldown/missing assets/mute/animation-off/reduced-motion/simultaneous events covered by `tests/avatarReactions.test.ts` and `tests/avatarVoice.test.ts`; local native-browser checks confirmed live emote playback, voice asset loading, personality selection and settings persistence with no console errors. Real-device acceptance remains part of the Phase 6 hardware gate.
+
+### Phase 10 — Voice captions, accessibility and social polish
+- [x] Add persisted **Voice captions** setting (default on), independent of Avatar voice and Voice volume; Settings explains captions render intended Mandarin lines/translations while clips are placeholder tones.
+- [x] `AvatarVoiceManager.play` selects and returns the voice line even when muted/audio-off (without creating audio elements), allowing captions to work independently as an accessibility aid.
+- [x] `lib/voiceCaptions.ts` builds bounded, expiring per-seat captions (max 3, same-seat replacement, duration clamped 1.8–3.4 s); `useAvatarReactions` manages timers/cleanup/reconnect clearing and returns captions alongside performances.
+- [x] `VoiceCaptionLayer` renders Mandarin (`lang="zh-Hans"`) text + English translation near the reacting seat on both 3D and 2D tables in `GameScreen` and Solo, with `pointer-events-none` and polite live-region semantics.
+- [x] Captions work for event reactions and manual ChatPanel emotes while chat bubbles remain separate; voice/audio remains graceful when muted, missing or autoplay-blocked.
+**Acceptance:** covered by `tests/voiceCaptions.test.tsx`, `tests/avatarVoice.test.ts` and storage assertions; no gameplay/control interception.
 
 ## 8. Test requirements
 

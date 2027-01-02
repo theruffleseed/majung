@@ -12,7 +12,8 @@ import {
   type AvatarPerformanceCue,
   type ControllerResult,
 } from "./avatarReactions";
-import { armAvatarVoice, playAvatarVoice, stopAvatarVoice } from "./avatarVoice";
+import { armAvatarVoice, playAvatarVoice, stopAvatarVoice, type VoiceLine } from "./avatarVoice";
+import { addCaption, captionFromLine, pruneCaptions, type VoiceCaption } from "./voiceCaptions";
 
 export interface UseAvatarReactionsOptions {
   game: ClientGameState;
@@ -44,11 +45,13 @@ export function useAvatarReactions({
   reactions,
   personalities,
   resetKey,
-}: UseAvatarReactionsOptions): Map<Seat, AvatarPerformanceCue> {
+}: UseAvatarReactionsOptions): { performances: Map<Seat, AvatarPerformanceCue>; captions: VoiceCaption[] } {
   const settings = useGameStore((state) => state.settings);
   const [active, setActive] = useState<Map<Seat, AvatarPerformanceCue>>(() => new Map());
+  const [captions, setCaptions] = useState<VoiceCaption[]>([]);
   const controllerRef = useRef<AvatarReactionController | null>(null);
   const timerRef = useRef<number | null>(null);
+  const captionTimersRef = useRef<Set<number>>(new Set());
   const resetKeyRef = useRef(resetKey);
   const handRef = useRef(game.handNumber);
   const personalitiesRef = useRef(personalities);
@@ -74,6 +77,25 @@ export function useAvatarReactions({
     }
   };
 
+  const clearCaptionTimers = () => {
+    for (const timer of captionTimersRef.current) window.clearTimeout(timer);
+    captionTimersRef.current.clear();
+  };
+
+  const pushCaption = (cue: AvatarPerformanceCue, line: VoiceLine) => {
+    const storeSettings = useGameStore.getState().settings;
+    if (!storeSettings.voiceCaptions || cue.voiceCue === "ambient") return;
+    const now = Date.now();
+    const caption = captionFromLine(line, cue.seat, `${cue.instanceId}:${line.id}`, now);
+    setCaptions((previous) => addCaption(previous, caption, now));
+    const delay = Math.max(100, caption.expiresAt - now + 30);
+    const handle = window.setTimeout(() => {
+      captionTimersRef.current.delete(handle);
+      setCaptions((previous) => pruneCaptions(previous, Date.now()));
+    }, delay);
+    captionTimersRef.current.add(handle);
+  };
+
   const scheduleNext = (nextAt: number | null) => {
     clearTimer();
     if (nextAt === null) return;
@@ -91,7 +113,9 @@ export function useAvatarReactions({
     if (!result.reset && result.started.length > 0) {
       const cues = [...result.started].sort((a, b) => b.priority - a.priority);
       for (const cue of cues) {
-        if (cue.voiceCue) playAvatarVoice(cue.voiceCue, cue.personality);
+        if (!cue.voiceCue) continue;
+        const played = playAvatarVoice(cue.voiceCue, cue.personality);
+        if (played.line) pushCaption(cue, played.line);
       }
     }
     scheduleNext(result.nextChangeAt);
@@ -101,6 +125,7 @@ export function useAvatarReactions({
     armAvatarVoice();
     return () => {
       clearTimer();
+      clearCaptionTimers();
       stopAvatarVoice();
     };
   }, []);
@@ -119,8 +144,10 @@ export function useAvatarReactions({
       resetKeyRef.current = resetKey;
       handRef.current = game.handNumber;
       clearTimer();
+      clearCaptionTimers();
       controller.reset(createReactionCursor(game.handNumber, game.recentEvents), reactions);
       syncActive(new Map());
+      setCaptions([]);
       return;
     }
 
@@ -169,7 +196,7 @@ export function useAvatarReactions({
     return () => window.clearInterval(interval);
   }, [settings.ambientSounds, settings.avatarVoice]);
 
-  return useMemo(() => {
+  const performances = useMemo(() => {
     const visible = new Map<Seat, AvatarPerformanceCue>();
     for (const [seat, cue] of active) {
       const display = performanceForDisplay(cue, {
@@ -180,4 +207,6 @@ export function useAvatarReactions({
     }
     return visible;
   }, [active, settings.avatarAnimations, settings.reducedMotion]);
+
+  return { performances, captions };
 }

@@ -109,3 +109,10 @@ Phases are ordered so each one leaves a testable artefact. Status is updated as 
 - [x] Playful/Tsundere/Elegant personality profiles on `AvatarConfig.personality`, manual emote cooldown in ChatPanel, settings UI and persistence.
 - [x] Automated tests (`avatarReactions.test.ts`, `avatarVoice.test.ts`, storage/personality/render assertions) and browser checks for live emotes/settings.
 - [ ] Replace placeholder tones with recorded Mandarin voice lines and complete physical-device performance sign-off.
+
+## Phase 11 — Voice captions and accessibility polish (Phase 10 in UX plan)
+
+- [x] Independent persisted `voiceCaptions` setting and caption pipeline returning selected Mandarin line even when muted.
+- [x] Bounded/expiring per-seat caption state in `useAvatarReactions` with timer cleanup and reconnect/hand reset clearing.
+- [x] `VoiceCaptionLayer` over both 3D and 2D tables (relative seat placement, Mandarin + translation, `zh-Hans`, polite live region, non-blocking).
+- [x] Tests for caption reducer bounds/expiry, muted-line caption selection, storage persistence and VoiceCaptionLayer SSR rendering.

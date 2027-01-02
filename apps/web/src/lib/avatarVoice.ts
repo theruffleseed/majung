@@ -301,10 +301,13 @@ export class AvatarVoiceManager {
     options: { volumeScale?: number; ambient?: boolean } = {},
   ): VoicePlayResult {
     if (this.disposed) return { played: false, reason: "unavailable" };
-    const { allowed, volume } = this.voiceAllowed();
-    if (!allowed) return { played: false, reason: "muted" };
     const lines = VOICE_MANIFEST[cue];
     if (!lines || lines.length === 0) return { played: false, reason: "no-cue" };
+    const pick = Math.min(lines.length - 1, Math.max(0, Math.floor(this.rng() * lines.length)));
+    const entry = lines[pick]!;
+
+    const { allowed, volume } = this.voiceAllowed();
+    if (!allowed) return { played: false, reason: "muted", line: entry };
 
     const now = this.now();
     if (options.ambient) {
@@ -314,11 +317,9 @@ export class AvatarVoiceManager {
       } catch {
         ambientEnabled = false;
       }
-      if (!ambientEnabled) return { played: false, reason: "muted" };
+      if (!ambientEnabled) return { played: false, reason: "muted", line: entry };
     }
 
-    const pick = Math.min(lines.length - 1, Math.max(0, Math.floor(this.rng() * lines.length)));
-    const entry = lines[pick]!;
     if (now < (this.cooldownUntil.get(cue) ?? -Infinity)) {
       return { played: false, reason: "cooldown", line: entry };
     }

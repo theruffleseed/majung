@@ -199,7 +199,8 @@ through `normalizeAvatarConfig`.
 
 ### Mandarin voice infrastructure and current assets
 
-- `lib/avatarVoice.ts` defines `VOICE_MANIFEST` (Mandarin text, translation, duration, priority, cooldown, placeholder flag) and `AvatarVoiceManager` (HTMLAudio preloading/cache, unlock on first gesture, autoplay/missing-asset handling, priority preemption, no-overlap, per-cue cooldown, personality playback-rate/volume profiles, ambient cues).
+- `lib/avatarVoice.ts` defines `VOICE_MANIFEST` (Mandarin text, translation, duration, priority, cooldown, placeholder flag) and `AvatarVoiceManager` (HTMLAudio preloading/cache, unlock on first gesture, autoplay/missing-asset handling, priority preemption, no-overlap, per-cue cooldown, personality playback-rate/volume profiles, ambient cues). `play` returns the selected line even when muted/off so captions work independently.
+- **Accessible captions:** `lib/voiceCaptions.ts` + `VoiceCaptionLayer` show bounded, expiring Mandarin captions with English translation near the reacting seat in both 3D and 2D tables. Controlled by the independent `voiceCaptions` setting; captions are non-interactive (`pointer-events-none`) and use `lang="zh-Hans"` + `aria-live="polite"`.
 - **Placeholder notice:** recorded Mandarin voice assets are not yet available. The files under `apps/web/public/audio/voice/zh/placeholder/` are small **synthetic placeholder tones** marked `placeholder: true` in the manifest and in Settings. They are not production voice acting and must be replaced by recorded Mandarin clips (keeping manifest text/ids) before release.
 
 ### Settings, fallback and performance

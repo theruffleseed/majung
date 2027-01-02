@@ -19,6 +19,7 @@ import { ResultBanner } from "./ResultBanner";
 import { ResultPanel } from "./ResultPanel";
 import { Table2D } from "./Table2D";
 import { TableHud } from "./TableHud";
+import { VoiceCaptionLayer } from "./VoiceCaptionLayer";
 import { TableBoundary } from "./TableBoundary";
 
 const Table3D = dynamic(() => import("./Table3D"), {
@@ -118,7 +119,7 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
       }),
     [lobby, viewer, profile.avatar.personality],
   );
-  const performances = useAvatarReactions({
+  const { performances, captions } = useAvatarReactions({
     game,
     viewer,
     reactions,
@@ -164,6 +165,7 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
             nameOf={(seat) => lobby?.seats?.[seat]?.name ?? `Seat ${seat + 1}`}
           />
         ) : null}
+        <VoiceCaptionLayer captions={captions} viewer={viewer} />
         <ReactionLayer reactions={reactions} viewer={viewer} />
       </div>
 

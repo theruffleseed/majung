@@ -14,6 +14,7 @@ import { playHaptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { useGameStore } from "@/lib/store";
 import { ResultBanner } from "@/components/ResultBanner";
+import { VoiceCaptionLayer } from "@/components/VoiceCaptionLayer";
 import { ResultSummary } from "@/components/ResultSummary";
 import { Table2D } from "@/components/Table2D";
 import { TableBoundary } from "@/components/TableBoundary";
@@ -239,7 +240,7 @@ export function SoloClient() {
       }),
     [profile.avatar.personality],
   );
-  const performances = useAvatarReactions({
+  const { performances, captions } = useAvatarReactions({
     game: view,
     viewer: HUMAN,
     reactions,
@@ -329,6 +330,7 @@ export function SoloClient() {
               </div>
             )}
             <ResultBanner game={view} viewer={HUMAN} labels={SOLO_LABELS} />
+            <VoiceCaptionLayer captions={captions} viewer={HUMAN} />
           </div>
           {game.phase === "ROUND_COMPLETED" && view.result ? (
             <div className="scroll-quiet mx-2 my-2 max-h-[55dvh] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink">

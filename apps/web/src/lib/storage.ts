@@ -24,6 +24,7 @@ export interface LocalSettings {
   haptics: boolean;
   avatarAnimations: boolean;
   avatarVoice: boolean;
+  voiceCaptions: boolean;
   voiceVolume: number;
   reactionFrequency: ReactionFrequency;
   ambientSounds: boolean;
@@ -59,6 +60,7 @@ export const DEFAULT_SETTINGS: LocalSettings = {
   haptics: true,
   avatarAnimations: true,
   avatarVoice: true,
+  voiceCaptions: true,
   voiceVolume: 0.7,
   reactionFrequency: "normal",
   ambientSounds: true,
@@ -178,6 +180,7 @@ export function loadSettings(): LocalSettings {
     haptics: raw.haptics !== false,
     avatarAnimations: raw.avatarAnimations !== false,
     avatarVoice: raw.avatarVoice !== false,
+    voiceCaptions: raw.voiceCaptions !== false,
     voiceVolume: clamp(raw.voiceVolume, 0, 1, DEFAULT_SETTINGS.voiceVolume),
     reactionFrequency:
       raw.reactionFrequency === "low" || raw.reactionFrequency === "high"

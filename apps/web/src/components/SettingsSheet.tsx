@@ -111,6 +111,11 @@ export function SettingsSheet() {
             onChange={(value) => updateSetting("avatarVoice", value)}
             label="Avatar voice"
           />
+          <Check
+            checked={settings.voiceCaptions}
+            onChange={(value) => updateSetting("voiceCaptions", value)}
+            label="Voice captions"
+          />
           <label className="mt-2 block">
             <span className="flex items-center justify-between text-[15px]">
               <span>Voice volume</span>
