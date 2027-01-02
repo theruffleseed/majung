@@ -155,11 +155,12 @@ export function SoloClient() {
   const canDiscard = view.phase === "AWAITING_DISCARD" && view.turnSeat === HUMAN && Boolean(self?.mustDiscard);
   const delay = speed === "instant" ? 0 : speed === "fast" ? 140 : 650;
 
-  function dispatch(action: GameAction) {
+  function dispatch(action: GameAction): boolean {
     const result = applyAction(game, action);
-    if (!result.ok) { setMessage(result.error); return; }
+    if (!result.ok) { setMessage(result.error); return false; }
     setMessage("");
     setGame(result.state);
+    return true;
   }
 
   useEffect(() => {
@@ -248,7 +249,14 @@ export function SoloClient() {
           </div>
           <div className="relative min-h-[280px] flex-1">
             <div className="absolute inset-0">
-              <Table3D game={view} lobby={null} viewer={HUMAN} reactions={reactions} soloBots />
+              <Table3D
+                game={view}
+                lobby={null}
+                viewer={HUMAN}
+                reactions={reactions}
+                soloBots
+                onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })}
+              />
             </div>
           </div>
           {game.phase === "ROUND_COMPLETED" ? (
@@ -274,7 +282,9 @@ export function SoloClient() {
                 </> : null}
                 {view.robberyCanWin !== undefined ? <><button className="btn btn-dark btn-sm" onClick={() => dispatch({ type: "ROBBERY_RESPONSE", seat: HUMAN, response: { type: "WIN" } })} disabled={!view.robberyCanWin}>Rob Kong</button><button className="btn btn-ghost-dark btn-sm" onClick={() => dispatch({ type: "ROBBERY_RESPONSE", seat: HUMAN, response: { type: "PASS" } })}>Pass</button></> : null}
               </div>
-              <HandStrip tiles={hand} canDiscard={canDiscard} forbidden={self?.forbiddenDiscards ?? []} onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })} />
+              <div className="sr-only">
+                <HandStrip tiles={hand} canDiscard={canDiscard} forbidden={self?.forbiddenDiscards ?? []} onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })} />
+              </div>
             </>
           )}
           {message ? <p role="status" className="px-3 py-1 text-center text-sm text-[#f0ad9e]">{message}</p> : null}

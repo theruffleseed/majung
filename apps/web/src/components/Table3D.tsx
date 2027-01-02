@@ -8,13 +8,15 @@ import type { ClientGameState, LobbyView, ReactionMessage, Seat, TileKind } from
 import type { Meld } from "@maju-ng/mahjong-engine";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import type { AvatarConfig } from "@maju-ng/shared-types";
-import { relativeSeat } from "@/lib/gameText";
+import { relativeSeat, sortedHand } from "@/lib/gameText";
 import { useGameStore } from "@/lib/store";
 import { Avatar3D } from "./Avatar3D";
-import { getBackTexture, getFaceTexture } from "@/lib/tileTexture";
+import { ConcealedHand3D, OpponentHandBacks } from "./TableHand3D";
+import { TableTile } from "./TableTile3D";
+import { TABLE_SURFACE_Y } from "@/lib/hand3d";
 
 const TABLE_RADIUS = 3.18;
-const TABLE_TOP = 0.16;
+const TABLE_TOP = TABLE_SURFACE_Y;
 const TWO_PI = Math.PI * 2;
 const TABLE_CAMERA_TARGET: [number, number, number] = [0, 0.7, -0.2];
 
@@ -41,6 +43,10 @@ export interface Table3DProps {
   reactions: ReactionMessage[];
   /** Local solo test mode: show both bots as local bra-outfit/physics avatars. */
   soloBots?: boolean;
+  /** Called when the local 3D hand requests a discard. Return false on immediate rejection. */
+  onDiscard?: (tile: TileKind) => boolean | void;
+  /** Disable local-hand interaction (for example while offline). */
+  handDisabled?: boolean;
 }
 
 type Vec2 = [number, number];
@@ -60,38 +66,6 @@ function localToWorld(frame: { u: Vec2; t: Vec2 }, radial: number, tangent: numb
     frame.u[0] * radial + frame.t[0] * tangent,
     frame.u[1] * radial + frame.t[1] * tangent,
   ];
-}
-
-function TableTile({
-  kind,
-  position,
-  rotationY = 0,
-  width,
-  depth,
-  faceDown = false,
-  lifted = false,
-}: {
-  kind?: TileKind;
-  position: [number, number, number];
-  rotationY?: number;
-  width: number;
-  depth: number;
-  faceDown?: boolean;
-  lifted?: boolean;
-}) {
-  const texture = faceDown || !kind ? getBackTexture() : getFaceTexture(kind);
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, 0.028, 0]}>
-        <boxGeometry args={[width, 0.056, depth]} />
-        <meshStandardMaterial color={faceDown ? "#d9cdb4" : "#e6dcc7"} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, lifted ? 0.075 : 0.058, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[width * 0.95, depth * 0.95]} />
-        <meshStandardMaterial map={texture} roughness={0.82} />
-      </mesh>
-    </group>
-  );
 }
 
 /**
@@ -243,12 +217,16 @@ function Scene({
   viewer,
   reactions,
   soloBots,
+  onDiscard,
+  handDisabled,
 }: {
   game: ClientGameState;
   lobby: LobbyView | null;
   viewer: Seat;
   reactions: ReactionMessage[];
   soloBots: boolean;
+  onDiscard?: (tile: TileKind) => boolean | void;
+  handDisabled?: boolean;
 }) {
   const settings = useGameStore((state) => state.settings);
   const profile = useGameStore((state) => state.profile);
@@ -315,9 +293,26 @@ function Scene({
               highlightLast={Boolean(game.lastDiscard && game.lastDiscard.seat === seat)}
             />
             <MeldRow melds={player.melds} frame={frame} />
+            {seat !== viewer ? (
+              <OpponentHandBacks handCount={player.handCount} frameAngle={frame.angle} />
+            ) : null}
           </group>
         );
       })}
+
+      {/* Local concealed hand on the near table edge. */}
+      <ConcealedHand3D
+        handNumber={game.handNumber}
+        tiles={sortedHand(game, viewer)}
+        canDiscard={
+          !handDisabled &&
+          game.phase === "AWAITING_DISCARD" &&
+          game.turnSeat === viewer &&
+          Boolean(game.selfActions?.mustDiscard)
+        }
+        forbidden={game.selfActions?.forbiddenDiscards ?? []}
+        onDiscard={onDiscard}
+      />
 
       {/* Opponent avatars. The viewer is the camera in the seat perspective,
           so drawing their own avatar would block their own cards and discard pile. */}
@@ -373,7 +368,15 @@ function reactionBySeatHas(map: Map<Seat, number>, seat: Seat): boolean {
   return map.has(seat);
 }
 
-export default function Table3D({ game, lobby, viewer, reactions, soloBots = false }: Table3DProps) {
+export default function Table3D({
+  game,
+  lobby,
+  viewer,
+  reactions,
+  soloBots = false,
+  onDiscard,
+  handDisabled = false,
+}: Table3DProps) {
   const settings = useGameStore((state) => state.settings);
   const dpr: number | [number, number] = settings.quality === "low" ? 1 : [1, 2];
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
@@ -408,7 +411,15 @@ export default function Table3D({ game, lobby, viewer, reactions, soloBots = fal
         camera={{ position: [0, 4.7, 6.1], fov: 48, near: 0.1, far: 60 }}
         style={{ touchAction: "none" }}
       >
-        <Scene game={game} lobby={lobby} viewer={viewer} reactions={reactions} soloBots={soloBots} />
+        <Scene
+          game={game}
+          lobby={lobby}
+          viewer={viewer}
+          reactions={reactions}
+          soloBots={soloBots}
+          onDiscard={onDiscard}
+          handDisabled={handDisabled}
+        />
         <OrbitControls
           ref={attachControls}
           makeDefault

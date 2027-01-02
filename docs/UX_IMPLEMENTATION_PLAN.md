@@ -1,6 +1,6 @@
 # Physical Table UX — Implementation Plan
 
-**Status:** Phase 0 complete; Phase 1 foundation implemented. Real-device acceptance still pending.  
+**Status:** Phase 0 complete; Phase 1 foundation and Phase 2 integrated hand implemented. Real-device acceptance still pending.  
 **Confirmed direction:** physical tile interaction, seat-perspective camera, integrated 3D local hand.
 
 ## 1. Scope and invariants
@@ -86,16 +86,20 @@ Names are guidance, not a mandate. Prefer small extractions over a wholesale sce
 ### Phase 1 — Seat-perspective foundation
 - [x] Reuse the existing viewer-relative seat mapping for all table zones.
 - [x] Move the camera onto the viewer's +Z seat axis; use responsive portrait/landscape framing.
-- [x] Centre the local avatar on the front seat and orient all avatars inward toward the table.
-- [x] Keep the current hand strip, ActionBar, and 2D fallback unchanged.
+- [x] Place the viewer at the camera seat, orient all opponent avatars inward toward the table, and keep the viewer avatar hidden so it cannot block their own cards.
+- [x] Keep the ActionBar and 2D fallback intact; replace the visible DOM hand with the integrated 3D hand while retaining sr-only accessible controls.
 - [ ] Verify all three viewer seats on iOS Safari and Android Chrome in portrait and landscape.
 - [ ] Confirm framing/readability on agreed baseline phones.
 **Implementation commit:** `b436d64538eef555e98af27b4e82a9e1fdabf6ed`.  
 **Acceptance:** code now uses viewer-relative presentation only; device/readability sign-off remains pending.
 
 ### Phase 2 — Physical tiles and integrated hand
-Add stable client-only visual IDs and reconciliation tests; render local hand in 3D and opponent backs from public counts; implement select/lift/drag/target/pending/rejection/cancel.  
-**Acceptance:** no duplicate hand UI in 3D; no duplicate discard; rejected action restores; identical copies remain stable.
+- [x] Add stable client-only visual IDs and reconciliation tests (`lib/hand3d.ts`, `tests/hand3d.test.ts`).
+- [x] Render local concealed hand face-up on the near table edge (`TableHand3D.tsx`), with tap-to-select, tap-again discard and drag-to-discard.
+- [x] Add lift, selection dimming, drag target ring, pending lockout, rejection/cancel restore and pointer handling that does not pan the camera while dragging a tile.
+- [x] Render opponent concealed hand backs from public `handCount` only; never pass opponent tile kinds into the 3D scene.
+- [x] Remove the visible DOM hand strip in 3D mode; keep an sr-only HandStrip fallback for accessibility and visible HandStrip in 2D fallback.
+**Acceptance:** no duplicate visible hand UI in 3D; pending state blocks duplicate discards; rejected actions restore the selected tile; identical copies keep stable IDs; all verified by unit tests and local browser touch/mouse tests.
 
 ### Phase 3 — Physical table sequence
 Replace approximate wall with explicit visual layout and draw/replacement positions driven by authoritative state/events; animate draw, discard, bonus replacement, meld and claimed-discard transitions.  

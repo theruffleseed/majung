@@ -58,7 +58,11 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
 
   const statusLine = tableStatusLine(snapshot, lobby, viewer, now);
   const showDiscardHint = canDiscard && ownHand.length > 0;
-  const metaLine = showDiscardHint ? "Tap a tile twice to discard" : `Wall ${game.wallRemaining}`;
+  const metaLine = showDiscardHint
+    ? use3d
+      ? "Tap twice or drag a tile to discard"
+      : "Tap a tile twice to discard"
+    : `Wall ${game.wallRemaining}`;
 
   // Short audio cues for turn start and hand results.
   const turnKey = `${game.handNumber}:${game.phase}:${game.turnSeat}`;
@@ -93,7 +97,14 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
       <div className="relative min-h-[190px] flex-1 px-2 pb-1 sm:px-4">
         {use3d ? (
           <TableBoundary fallback={<Table2D game={game} lobby={lobby} viewer={viewer} />}>
-            <Table3D game={game} lobby={lobby} viewer={viewer} reactions={reactions} />
+            <Table3D
+              game={game}
+              lobby={lobby}
+              viewer={viewer}
+              reactions={reactions}
+              onDiscard={(tile) => sendAction({ type: "DISCARD", tile })}
+              handDisabled={Boolean(dead)}
+            />
           </TableBoundary>
         ) : (
           <Table2D game={game} lobby={lobby} viewer={viewer} />
@@ -111,6 +122,15 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
             <p className="px-4 pb-3 text-center text-sm text-[#e6a29b]">
               You are marked offline. Reconnecting will restore your hand.
             </p>
+          ) : use3d ? (
+            <div className="sr-only">
+              <HandStrip
+                tiles={ownHand}
+                canDiscard={canDiscard}
+                forbidden={forbidden}
+                onDiscard={(tile) => sendAction({ type: "DISCARD", tile })}
+              />
+            </div>
           ) : (
             <HandStrip
               tiles={ownHand}
