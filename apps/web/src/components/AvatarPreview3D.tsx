@@ -2,6 +2,7 @@
 
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import type { AvatarConfig } from "@maju-ng/shared-types";
@@ -149,7 +150,7 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPrevie
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.05,
           }}
-          style={{ touchAction: "pan-y" }}
+          style={{ touchAction: "none" }}
           onCreated={({ gl }) => {
             const canvas = gl.domElement;
             canvas.addEventListener("webglcontextlost", (event) => {
@@ -178,6 +179,19 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPrevie
               onError={handleError}
             />
           </group>
+          <OrbitControls
+            makeDefault
+            target={[0, 0, 0]}
+            enablePan={false}
+            enableDamping
+            dampingFactor={0.08}
+            rotateSpeed={0.8}
+            zoomSpeed={0.85}
+            minDistance={1.05}
+            maxDistance={5}
+            minPolarAngle={Math.PI * 0.22}
+            maxPolarAngle={Math.PI * 0.6}
+          />
         </Canvas>
       </PreviewErrorBoundary>
     </div>

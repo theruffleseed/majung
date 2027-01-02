@@ -44,6 +44,14 @@ export function LiveAvatarPreview({ avatar, clip = "idle", height = 320 }: LiveA
       <div className="relative z-10 h-full w-full">
         <AvatarPreview3D avatar={avatar} clip={clip} onReady={handleReady} />
       </div>
+      <span
+        aria-hidden={!ready}
+        className={`pointer-events-none absolute inset-x-0 bottom-2 z-20 text-center text-[11px] text-muted transition-opacity duration-200 ${
+          ready ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        Drag to rotate. Pinch or scroll to zoom.
+      </span>
     </div>
   );
 }

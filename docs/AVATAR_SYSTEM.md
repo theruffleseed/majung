@@ -71,8 +71,10 @@ figure.
   without WebGL.
 - The avatar editor (`/avatar`) and the in-lobby avatar sheet share `AvatarOptions`: a character
   picker with the realistic thumbnails and the Custom (procedural) option, the live 3D studio
-  preview, and Idle / React / Win preview controls. When a realistic model is selected the live
-  preview updates immediately and the physics layer can be checked before entering a game.
+  preview, and Idle / React / Win preview controls. The studio preview uses `OrbitControls`:
+  drag to rotate around the avatar, pinch (touch) or scroll (mouse) to zoom, with panning
+  disabled and vertical angles clamped. When a realistic model is selected the live preview
+  updates immediately and the physics layer can be checked before entering a game.
 - Seats face the centre table: the local player sits at the bottom, the next seat is on the right
   and the previous seat is on the left, matching the 2D HUD positions. Turn order runs right
   (next) then left (previous) then back to the viewer.
