@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameSnapshot, LobbyView, Seat } from "@maju-ng/shared-types";
 import { sendAction } from "@/lib/connection";
 import { sortedHand, tableStatusLine } from "@/lib/gameText";
+import { resolveSeatPersonalities } from "@/lib/avatarReactions";
+import { useAvatarReactions } from "@/lib/useAvatarReactions";
 import { playHaptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { useGameStore } from "@/lib/store";
@@ -38,6 +40,7 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
   const game = snapshot.game;
   const viewer = seat;
   const settings = useGameStore((state) => state.settings);
+  const profile = useGameStore((state) => state.profile);
   const reactions = useGameStore((state) => state.reactions);
   const connectionStatus = useGameStore((state) => state.status);
   const now = useServerNow(250);
@@ -106,6 +109,23 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
   }
   if (previousConnectionRef.current !== connectionStatus) previousConnectionRef.current = connectionStatus;
 
+  const personalities = useMemo(
+    () =>
+      resolveSeatPersonalities({
+        lobby,
+        viewer,
+        viewerPersonality: profile.avatar.personality,
+      }),
+    [lobby, viewer, profile.avatar.personality],
+  );
+  const performances = useAvatarReactions({
+    game,
+    viewer,
+    reactions,
+    personalities,
+    resetKey: sequenceResetKeyRef.current,
+  });
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TableHud
@@ -131,6 +151,7 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
               onDiscard={(tile) => sendAction({ type: "DISCARD", tile })}
               handDisabled={Boolean(dead)}
               sequenceResetKey={sequenceResetKeyRef.current}
+              performances={performances}
             />
           </TableBoundary>
         ) : (

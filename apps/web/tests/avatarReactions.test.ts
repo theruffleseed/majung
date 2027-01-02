@@ -18,6 +18,7 @@ import {
   manifestGestureIds,
   manualEmoteIntent,
   performanceForDisplay,
+  resolveSeatPersonalities,
   PERSONALITY_PROFILES,
   REACTION_PLANS,
   resolveGameReactions,
@@ -120,6 +121,28 @@ describe("phase 8 reaction manifests and personas", () => {
     assert.equal(PERSONALITY_PROFILES.playful.energy > PERSONALITY_PROFILES.elegant.energy, true);
     assert.ok(PERSONALITY_PROFILES.playful.voiceRate > PERSONALITY_PROFILES.elegant.voiceRate);
     assert.notEqual(PERSONALITY_PROFILES.playful.voiceVolumeScale, PERSONALITY_PROFILES.elegant.voiceVolumeScale);
+  });
+
+  it("resolves per-seat personalities from lobby profiles and varied defaults", () => {
+    const defaults = resolveSeatPersonalities({ lobby: null, viewer: 0, viewerPersonality: "tsundere", solo: true });
+    assert.deepEqual(defaults, { 0: "tsundere", 1: "tsundere", 2: "elegant" });
+    const lobby = {
+      code: "ABC234",
+      status: "PLAYING" as const,
+      hostPlayerId: "p0",
+      seats: [
+        { seat: 0 as const, playerId: "p0", name: "A", isHost: true, ready: true, connected: true, avatar: { body: "average", skin: "tan", hairStyle: "short", hairColor: "jet", topColor: "teal", bottomColor: "charcoal", accentColor: "gold", accessory: "none" as const, hat: "none" as const, personality: "elegant" as const } },
+        { seat: 1 as const, playerId: "p1", name: "B", isHost: false, ready: true, connected: true, avatar: { body: "average", skin: "tan", hairStyle: "short", hairColor: "jet", topColor: "teal", bottomColor: "charcoal", accentColor: "gold", accessory: "none" as const, hat: "none" as const, personality: "playful" as const } },
+        { seat: 2 as const, playerId: "p2", name: "C", isHost: false, ready: true, connected: true, avatar: { body: "average", skin: "tan", hairStyle: "short", hairColor: "jet", topColor: "teal", bottomColor: "charcoal", accentColor: "gold", accessory: "none" as const, hat: "none" as const } },
+      ],
+      ruleset: { id: "my-3p-kl", name: "KL", version: "1.0.0", minimumFan: 5, maximumPaidFan: 10, stake: 1 },
+      settings: { turnSeconds: 25, nextHandSeconds: 12 },
+      createdAt: 0,
+    };
+    const fromLobby = resolveSeatPersonalities({ lobby, viewer: 2, viewerPersonality: "tsundere" });
+    assert.equal(fromLobby[0], "elegant");
+    assert.equal(fromLobby[1], "playful");
+    assert.equal(fromLobby[2], "tsundere");
   });
 
   it("selects personality-preferred gesture variants and supports randomised variation", () => {

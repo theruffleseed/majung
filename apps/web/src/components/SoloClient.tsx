@@ -8,6 +8,8 @@ import { HandStrip } from "@/components/HandStrip";
 import { ClaimChoices, RobberyChoices } from "@/components/ClaimChoices";
 import { TopBar } from "@/components/TopBar";
 import { sortedHand } from "@/lib/gameText";
+import { resolveSeatPersonalities } from "@/lib/avatarReactions";
+import { useAvatarReactions } from "@/lib/useAvatarReactions";
 import { playHaptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { useGameStore } from "@/lib/store";
@@ -151,6 +153,7 @@ const SOLO_LABELS: [string, string, string] = ["You", "Bot 1", "Bot 2"];
 export function SoloClient() {
   const reactions = useGameStore((s) => s.reactions);
   const settings = useGameStore((s) => s.settings);
+  const profile = useGameStore((s) => s.profile);
   const physicsOn = settings.adultConfirmed && settings.adultPhysics && !settings.reducedMotion;
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [tableFailed, setTableFailed] = useState(false);
@@ -226,6 +229,24 @@ export function SoloClient() {
     catch { restart(); }
   }
 
+  const personalities = useMemo(
+    () =>
+      resolveSeatPersonalities({
+        lobby: null,
+        viewer: HUMAN,
+        viewerPersonality: profile.avatar.personality,
+        solo: true,
+      }),
+    [profile.avatar.personality],
+  );
+  const performances = useAvatarReactions({
+    game: view,
+    viewer: HUMAN,
+    reactions,
+    personalities,
+    resetKey: 0,
+  });
+
   const claim = view.claimOption;
   const claimTile = view.claimWindow?.tile;
   const robberyTile = view.robberyWindow?.tile;
@@ -297,6 +318,7 @@ export function SoloClient() {
                     viewer={HUMAN}
                     reactions={reactions}
                     soloBots
+                    performances={performances}
                     onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })}
                   />
                 </div>

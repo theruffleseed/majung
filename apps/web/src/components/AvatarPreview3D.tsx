@@ -175,6 +175,7 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady }: AvatarPrevie
             <Avatar3D
               avatar={avatar}
               clip={clip}
+              animationsEnabled={settings.avatarAnimations}
               physics={physics}
               reducedMotion={settings.reducedMotion}
               detail={settings.quality}

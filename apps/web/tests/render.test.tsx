@@ -168,6 +168,11 @@ describe("web components render without a browser", () => {
     assert.equal(html.includes("Custom (procedural)"), false);
     assert.equal(html.includes(">Body<"), false);
     assert.match(html, /aria-pressed="true"/);
+    assert.match(html, /Personality/);
+    assert.match(html, /aria-label="Playful personality"/);
+    assert.match(html, /aria-label="Tsundere personality"/);
+    assert.match(html, /aria-label="Elegant personality"/);
+    assert.match(html, /aria-pressed="true"[^>]*aria-label="Playful personality"/);
   });
 
   it("renders the 2D table with the three seats and public zones", () => {

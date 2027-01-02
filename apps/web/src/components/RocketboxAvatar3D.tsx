@@ -6,6 +6,7 @@ import * as THREE from "three";
 import {
   AvatarAnimator,
   clipSetUrl,
+  FaceExpression,
   loadAvatar,
   loadClipSet,
   type Avatar as RocketboxAvatar,
@@ -15,6 +16,7 @@ import { VOLUMES_ML, type SwayModel } from "@maju-ng/avatar-physics";
 import { avatarModel } from "@maju-ng/avatar-system";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import { clipSwayDrive, DRIVE_FPS, pointOffset, type SwayPointPositions } from "@/lib/swayDrive";
+import { AVATAR_EXPRESSIONS, sampleAvatarGesture, type AvatarGestureId } from "@/lib/avatarAnimations";
 import { outfitStyleForCondition } from "@/lib/outfits";
 import {
   OUTFIT_BASE_TONES,
@@ -321,6 +323,51 @@ export interface RocketboxAvatar3DProps extends Avatar3DProps {
   modelId: string;
 }
 
+interface GestureRig {
+  bases: Map<THREE.Bone, THREE.Quaternion>;
+  modified: THREE.Bone[];
+}
+
+function createGestureRig(): GestureRig {
+  return { bases: new Map(), modified: [] };
+}
+
+function restoreGestureRig(rig: GestureRig): void {
+  for (const bone of rig.modified) {
+    const base = rig.bases.get(bone);
+    if (base) bone.quaternion.copy(base);
+  }
+  rig.modified.length = 0;
+}
+
+function applyGestureRig(
+  rig: GestureRig,
+  avatar: RocketboxAvatar,
+  gesture: AvatarGestureId,
+  progress: number,
+  timeSec: number,
+  seed: number,
+  energy: number,
+  euler: THREE.Euler,
+  delta: THREE.Quaternion,
+): void {
+  const sample = sampleAvatarGesture(gesture, progress, timeSec, seed);
+  for (const [name, rotation] of Object.entries(sample.bones)) {
+    const bone = avatar.getBone(name);
+    if (!bone) continue;
+    let base = rig.bases.get(bone);
+    if (!base) {
+      base = new THREE.Quaternion();
+      rig.bases.set(bone, base);
+    }
+    if (!rig.modified.includes(bone)) rig.modified.push(bone);
+    base.copy(bone.quaternion);
+    euler.set(rotation[0] * energy, rotation[1] * energy, rotation[2] * energy, "XYZ");
+    delta.setFromEuler(euler);
+    bone.quaternion.copy(base).multiply(delta);
+  }
+}
+
 interface BaseBody {
   kind: SkinKind;
   avatar: RocketboxAvatar;
@@ -335,6 +382,8 @@ export function RocketboxAvatar3D({
   avatar,
   modelId,
   clip = "idle",
+  performance,
+  animationsEnabled = true,
   physics,
   reducedMotion = false,
   detail = "medium",
@@ -355,6 +404,16 @@ export function RocketboxAvatar3D({
   const clipRef = useRef<AvatarClipId>(clip);
   const reducedRef = useRef(reducedMotion);
   const rigRef = useRef<SwayRig | null>(null);
+  const faceRef = useRef<FaceExpression | null>(null);
+  const baseFaceRef = useRef<FaceExpression | null>(null);
+  const mainGestureRef = useRef<GestureRig>(createGestureRig());
+  const baseGestureRef = useRef<GestureRig>(createGestureRig());
+  const gestureCueRef = useRef<string | null>(null);
+  const gestureElapsedRef = useRef(0);
+  const gestureEulerRef = useRef(new THREE.Euler());
+  const gestureDeltaRef = useRef(new THREE.Quaternion());
+  const motionDisabled = reducedMotion || !animationsEnabled;
+  const effectiveClip = performance?.clip ?? clip;
 
   const modelOption = avatarModel(modelId);
   const volumeMl = clampVolume(modelOption.swayVolumeMl ?? 400);
@@ -444,6 +503,50 @@ export function RocketboxAvatar3D({
   useEffect(() => {
     if (loaded && loadedKey === loadKey) onReady?.();
   }, [loaded, loadedKey, loadKey, onReady]);
+
+  // Face-expression layers are owned per Avatar handle and disposed with it.
+  useEffect(() => {
+    if (!loaded) {
+      faceRef.current = null;
+      return;
+    }
+    const face = new FaceExpression(loaded);
+    faceRef.current = face;
+    return () => {
+      faceRef.current = null;
+      face.dispose();
+    };
+  }, [loaded]);
+
+  useEffect(() => {
+    if (!activeBase) {
+      baseFaceRef.current = null;
+      return;
+    }
+    const face = new FaceExpression(activeBase.avatar);
+    baseFaceRef.current = face;
+    return () => {
+      baseFaceRef.current = null;
+      face.dispose();
+    };
+  }, [activeBase]);
+
+  useEffect(() => {
+    const expression = performance?.expression ?? "neutral";
+    const table = motionDisabled ? AVATAR_EXPRESSIONS.neutral : AVATAR_EXPRESSIONS[expression] ?? AVATAR_EXPRESSIONS.neutral;
+    try {
+      faceRef.current?.set(table, { fade: motionDisabled ? 0 : 0.25, weight: 1 });
+      baseFaceRef.current?.set(table, { fade: motionDisabled ? 0 : 0.25, weight: 1 });
+      if (motionDisabled) {
+        loaded?.setMorph("AK_09_EyeBlinkLeft", 0);
+        loaded?.setMorph("AK_10_EyeBlinkRight", 0);
+        activeBase?.avatar.setMorph("AK_09_EyeBlinkLeft", 0);
+        activeBase?.avatar.setMorph("AK_10_EyeBlinkRight", 0);
+      }
+    } catch {
+      // An expression can never break the avatar or gameplay.
+    }
+  }, [loaded, activeBase, performance?.instanceId, performance?.expression, motionDisabled]);
 
   // Load the complete skinned sports model (body + its own head) and clean
   // high-resolution skin maps when the local 18+ outfit/physics layer is on.
@@ -548,9 +651,9 @@ export function RocketboxAvatar3D({
     };
   }, [physicsOn, skinKind, baseBodyId]);
 
-  // Switch the shared Rocketbox animation clip when gameplay state changes.
+  // Switch the shared Rocketbox animation clip when gameplay/reaction state changes.
   useEffect(() => {
-    clipRef.current = clip;
+    clipRef.current = effectiveClip;
     reducedRef.current = reducedMotion;
     const mainAnimator = animatorRef.current;
     const clips = clipsRef.current;
@@ -562,7 +665,7 @@ export function RocketboxAvatar3D({
       const target = clips.clipFor(name, current);
       if (!target) return;
       const idle = clips.clipFor(CLIPS.idle, current);
-      if (reducedMotion) {
+      if (motionDisabled) {
         animator.resume();
         if (idle) animator.play(idle, { fade: 0, restart: true });
         animator.update(0);
@@ -577,19 +680,19 @@ export function RocketboxAvatar3D({
       }
     };
 
-    const key = `${clip}:${reducedMotion ? "still" : "move"}`;
+    const key = `${effectiveClip}:${motionDisabled ? "still" : "move"}:${performance?.instanceId ?? "base"}`;
     const needMain = appliedClipRef.current !== key;
     const needBase = Boolean(activeBase && baseClipRef.current !== key);
     if (!needMain && !needBase) return;
     if (needMain) {
       appliedClipRef.current = key;
-      applyClip(mainAnimator, mainAvatar, clip);
+      applyClip(mainAnimator, mainAvatar, effectiveClip);
     }
     if (needBase && activeBase) {
       baseClipRef.current = key;
-      applyClip(activeBase.animator, activeBase.avatar, clip);
+      applyClip(activeBase.animator, activeBase.avatar, effectiveClip);
     }
-  }, [clip, loaded, reducedMotion, activeBase]);
+  }, [clip, effectiveClip, performance?.instanceId, loaded, motionDisabled, activeBase]);
 
   // Apply the local clothing preset to the photographic skin body.
   useEffect(() => {
@@ -657,23 +760,88 @@ export function RocketboxAvatar3D({
     };
   }, [physicsOn, volumeMl, condition, softness, damping]);
 
-  useFrame((_state, delta) => {
+  useFrame((state, delta) => {
     const dt = clamp(delta, 1 / 240, 0.05);
     const animator = animatorRef.current;
-    if (animator && !reducedMotion) animator.update(dt);
     const currentBase = baseRef.current;
-    if (currentBase && !reducedMotion) currentBase.animator.update(dt);
+    const loadedAvatar = avatarRef.current;
+    // Restore the animated base pose before the mixer writes this frame.
+    restoreGestureRig(mainGestureRef.current);
+    restoreGestureRig(baseGestureRef.current);
+    if (animator && !motionDisabled) animator.update(dt);
+    if (currentBase && !motionDisabled) currentBase.animator.update(dt);
+
+    faceRef.current?.update(dt);
+    baseFaceRef.current?.update(dt);
+
+    if (loadedAvatar && !motionDisabled) {
+      // Subtle periodic blink layered on top of expressions.
+      const cycle = (state.clock.elapsedTime + seed * 1.7 + 1.3) % 4.4;
+      const blink = cycle < 0.14 ? Math.sin((cycle / 0.14) * Math.PI) : 0;
+      try {
+        loadedAvatar.setMorph("AK_09_EyeBlinkLeft", blink);
+        loadedAvatar.setMorph("AK_10_EyeBlinkRight", blink);
+        if (currentBase) {
+          currentBase.avatar.setMorph("AK_09_EyeBlinkLeft", blink);
+          currentBase.avatar.setMorph("AK_10_EyeBlinkRight", blink);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const activePerformance = !motionDisabled ? performance : undefined;
+    if (activePerformance && activePerformance.gesture !== "none") {
+      if (gestureCueRef.current !== activePerformance.instanceId) {
+        gestureCueRef.current = activePerformance.instanceId;
+        gestureElapsedRef.current = 0;
+      }
+      gestureElapsedRef.current += dt;
+      const elapsed = gestureElapsedRef.current;
+      const durationSec = Math.max(0.4, activePerformance.durationMs / 1000);
+      const progress = Math.min(1, elapsed / durationSec);
+      if (loadedAvatar) {
+        applyGestureRig(
+          mainGestureRef.current,
+          loadedAvatar,
+          activePerformance.gesture,
+          progress,
+          elapsed,
+          seed,
+          activePerformance.energy,
+          gestureEulerRef.current,
+          gestureDeltaRef.current,
+        );
+      }
+      if (currentBase) {
+        applyGestureRig(
+          baseGestureRef.current,
+          currentBase.avatar,
+          activePerformance.gesture,
+          progress,
+          elapsed,
+          seed + 0.7,
+          activePerformance.energy,
+          gestureEulerRef.current,
+          gestureDeltaRef.current,
+        );
+      }
+    } else {
+      gestureCueRef.current = null;
+      gestureElapsedRef.current = 0;
+    }
 
     const rig = rigRef.current;
     const deform = currentBase?.deform ?? null;
     if (!rig || !deform || !physicsOn) return;
 
-    if (rig.lastClip !== clip) {
-      rig.lastClip = clip;
+    const swayClip = performance?.clip ?? clip;
+    if (rig.lastClip !== swayClip) {
+      rig.lastClip = swayClip;
       rig.clipTime = 0;
     }
     rig.clipTime += dt;
-    const drive = drives[clip] ?? drives.idle;
+    const drive = drives[swayClip] ?? drives.idle;
     const frame = drive[Math.floor(rig.clipTime * DRIVE_FPS) % drive.length];
 
     try {

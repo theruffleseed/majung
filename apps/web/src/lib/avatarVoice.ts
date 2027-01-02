@@ -475,3 +475,11 @@ export function preloadAvatarVoice(): void {
     // Best effort only.
   }
 }
+
+export function stopAvatarVoice(): void {
+  try {
+    getAvatarVoiceManager().stop();
+  } catch {
+    // Best effort only.
+  }
+}

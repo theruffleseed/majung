@@ -2,6 +2,7 @@
 
 import {
   AVATAR_MODELS,
+  AVATAR_PERSONALITIES,
   avatarModel,
   type AvatarClipId,
 } from "@maju-ng/avatar-system";
@@ -21,6 +22,8 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
   const physicsOn = settings.adultConfirmed && settings.adultPhysics && !settings.reducedMotion;
   const activeOutfit = outfitStyleForCondition(settings.physicsCondition);
   const activeModel = avatarModel(avatar.model).id;
+  const activePersonality = avatar.personality ?? "playful";
+  const personalityInfo = AVATAR_PERSONALITIES.find((entry) => entry.id === activePersonality) ?? AVATAR_PERSONALITIES[0]!;
 
   return (
     <>
@@ -89,6 +92,35 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
             );
           })}
         </div>
+      </section>
+
+      <section className="mt-6" aria-labelledby="personality-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="personality-heading" className="text-sm font-medium text-ink">
+            Personality
+          </h2>
+          <p className="text-xs text-muted">Reaction style and voice delivery.</p>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {AVATAR_PERSONALITIES.map((personality) => {
+            const active = activePersonality === personality.id;
+            return (
+              <button
+                key={personality.id}
+                type="button"
+                aria-pressed={active}
+                aria-label={`${personality.label} personality`}
+                onClick={() => setAvatarField("personality", personality.id)}
+                className={`rounded-xl border px-2 py-2 text-sm font-medium transition-colors ${
+                  active ? "border-[#1f5a52] bg-[#1f5a52] text-white" : "border-line bg-surface text-ink hover:border-[#8c8473]"
+                }`}
+              >
+                {personality.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-muted">{personalityInfo.description}</p>
       </section>
     </>
   );

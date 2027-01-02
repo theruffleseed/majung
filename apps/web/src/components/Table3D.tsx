@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ComponentRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -14,12 +14,14 @@ import { ConcealedHand3D, OpponentHandBacks } from "./TableHand3D";
 import { TableSequence } from "./TableSequence3D";
 import { TableTile } from "./TableTile3D";
 import { TABLE_SURFACE_Y } from "@/lib/hand3d";
-import { activeReactionsBySeat, avatarClipForSeat, REACTION_DISPLAY_MS } from "@/lib/presentation";
+import { avatarClipForSeat } from "@/lib/presentation";
+import type { AvatarPerformanceCue } from "@/lib/avatarReactions";
 
 const TABLE_RADIUS = 3.18;
 const TABLE_TOP = TABLE_SURFACE_Y;
 const TWO_PI = Math.PI * 2;
 const TABLE_CAMERA_TARGET: [number, number, number] = [0, 0.7, -0.2];
+const EMPTY_PERFORMANCES: ReadonlyMap<Seat, AvatarPerformanceCue> = new Map();
 
 function clampViewTarget(controls: ComponentRef<typeof OrbitControls> | null): void {
   if (!controls) return;
@@ -50,6 +52,8 @@ export interface Table3DProps {
   handDisabled?: boolean;
   /** Increment on reconnect so sequence animations are not replayed. */
   sequenceResetKey?: number;
+  /** Expressive reaction cues resolved by the parent screen (active in both 3D and 2D). */
+  performances?: ReadonlyMap<Seat, AvatarPerformanceCue>;
 }
 
 type Vec2 = [number, number];
@@ -192,6 +196,7 @@ function Scene({
   onDiscard,
   handDisabled,
   sequenceResetKey,
+  performances,
 }: {
   game: ClientGameState;
   lobby: LobbyView | null;
@@ -201,6 +206,7 @@ function Scene({
   onDiscard?: (tile: TileKind) => boolean | void;
   handDisabled?: boolean;
   sequenceResetKey: number;
+  performances: ReadonlyMap<Seat, AvatarPerformanceCue>;
 }) {
   const settings = useGameStore((state) => state.settings);
   const profile = useGameStore((state) => state.profile);
@@ -215,20 +221,6 @@ function Scene({
     [settings.adultConfirmed, settings.adultPhysics, settings.reducedMotion, settings.physicsCondition, settings.physicsSoftness, settings.physicsDamping],
   );
 
-  const [reactionNow, setReactionNow] = useState(() => Date.now());
-  const latestReactionTs = reactions.reduce((latest, reaction) => Math.max(latest, reaction.ts), 0);
-  useEffect(() => {
-    setReactionNow(Date.now());
-    if (reactions.length === 0) return;
-    const remaining = latestReactionTs + REACTION_DISPLAY_MS - Date.now();
-    if (remaining <= 0) return;
-    const timer = window.setTimeout(() => setReactionNow(Date.now()), remaining + 30);
-    return () => window.clearTimeout(timer);
-  }, [reactions, latestReactionTs]);
-  const activeReactions = useMemo(
-    () => activeReactionsBySeat(reactions, reactionNow),
-    [reactions, reactionNow],
-  );
 
   const seats: Seat[] = [0, 1, 2];
   const winnerSeat = game.phase === "ROUND_COMPLETED" && game.result?.outcome === "WIN" ? game.result.winnerSeat : undefined;
@@ -307,15 +299,17 @@ function Scene({
         // Every avatar faces inward toward the table, including the viewer.
         const connected = member?.connected ?? true;
 
-        const clip = avatarClipForSeat({
-          seat,
-          phase: game.phase,
-          turnSeat: game.turnSeat,
-          outcome: game.result?.outcome,
-          winnerSeat: game.result?.winnerSeat,
-          reaction: activeReactions.get(seat),
-          reducedMotion,
-        });
+        const performance = performances.get(seat);
+        const clip =
+          performance?.clip ??
+          avatarClipForSeat({
+            seat,
+            phase: game.phase,
+            turnSeat: game.turnSeat,
+            outcome: game.result?.outcome,
+            winnerSeat: game.result?.winnerSeat,
+            reducedMotion: reducedMotion || !settings.avatarAnimations,
+          });
 
         return (
           <group key={seat}>
@@ -323,6 +317,8 @@ function Scene({
               <Avatar3D
                 avatar={avatar}
                 clip={clip}
+                performance={performance}
+                animationsEnabled={settings.avatarAnimations}
                 physics={soloBots ? { ...physics, condition: "bra" } : undefined}
                 reducedMotion={reducedMotion}
                 seed={seat * 1.7}
@@ -352,6 +348,7 @@ export default function Table3D({
   onDiscard,
   handDisabled = false,
   sequenceResetKey = 0,
+  performances,
 }: Table3DProps) {
   const settings = useGameStore((state) => state.settings);
   const dpr: number | [number, number] = settings.quality === "low" ? 1 : [1, 2];
@@ -396,6 +393,7 @@ export default function Table3D({
           onDiscard={onDiscard}
           handDisabled={handDisabled}
           sequenceResetKey={sequenceResetKey}
+          performances={performances ?? EMPTY_PERFORMANCES}
         />
         <OrbitControls
           ref={attachControls}

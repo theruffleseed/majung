@@ -28,6 +28,8 @@ export function ChatPanel() {
   const closeSheet = useUiStore((state) => state.closeSheet);
   const chats = useGameStore((state) => state.chats);
   const [text, setText] = useState("");
+  const [emoteCooldown, setEmoteCooldown] = useState(false);
+  const emoteTimerRef = useRef<number | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -43,8 +45,21 @@ export function ChatPanel() {
     if (sendChat("text", { text: trimmed })) setText("");
   }
 
+  useEffect(
+    () => () => {
+      if (emoteTimerRef.current !== null) window.clearTimeout(emoteTimerRef.current);
+    },
+    [],
+  );
+
   function react(id: ReactionId) {
-    sendReaction(id);
+    if (emoteCooldown) return;
+    if (!sendReaction(id)) return;
+    setEmoteCooldown(true);
+    emoteTimerRef.current = window.setTimeout(() => {
+      emoteTimerRef.current = null;
+      setEmoteCooldown(false);
+    }, 1200);
   }
 
   return (
@@ -66,7 +81,10 @@ export function ChatPanel() {
       </section>
 
       <section className="mt-5">
-        <h3 className="text-sm font-semibold text-muted">Reactions</h3>
+        <h3 className="text-sm font-semibold text-muted">Avatar reactions</h3>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
+          Every player sees the emote and hears the Mandarin voice cue. Reactions never block your turn controls.
+        </p>
         <div className="mt-2 grid grid-cols-3 gap-2">
           {REACTIONS.map((reaction) => (
             <button
@@ -74,6 +92,7 @@ export function ChatPanel() {
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => react(reaction.id)}
+              disabled={emoteCooldown}
             >
               {reaction.label}
             </button>

@@ -1,6 +1,6 @@
 import type { AvatarClipId, AvatarPersonality } from "@maju-ng/avatar-system";
 import type { GameEvent, Seat, SelfActions, TileKind } from "@maju-ng/mahjong-engine";
-import type { ReactionId, ReactionMessage } from "@maju-ng/shared-types";
+import type { LobbyView, ReactionId, ReactionMessage } from "@maju-ng/shared-types";
 import type { ReactionFrequency } from "./storage";
 import {
   AVATAR_GESTURES,
@@ -1026,6 +1026,24 @@ export class AvatarReactionController {
       reset: false,
     };
   }
+}
+
+/** Resolve per-seat personalities from the lobby/profile, with varied defaults. */
+export function resolveSeatPersonalities(input: {
+  lobby: LobbyView | null;
+  viewer: Seat;
+  viewerPersonality?: AvatarPersonality | null;
+  solo?: boolean;
+}): Record<Seat, AvatarPersonality> {
+  const defaults: Record<Seat, AvatarPersonality> = { 0: "playful", 1: "tsundere", 2: "elegant" };
+  const out: Record<Seat, AvatarPersonality> = { ...defaults };
+  for (const seat of [0, 1, 2] as Seat[]) {
+    const configured = input.lobby?.seats?.[seat]?.avatar?.personality;
+    if (configured) out[seat] = configured;
+    else if (seat === input.viewer && input.viewerPersonality) out[seat] = input.viewerPersonality;
+    else if (input.solo) out[seat] = defaults[seat];
+  }
+  return out;
 }
 
 /** Hide expressive animation layers when the player disables animations or requests reduced motion. */

@@ -96,6 +96,65 @@ export function SettingsSheet() {
       </section>
 
       <section className="mt-8 border-t border-line pt-5">
+        <h3 className="text-base font-semibold">Avatar reactions</h3>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Expressive faces, gestures, dances and Mandarin voice reactions. Animations and voice can be controlled independently.
+        </p>
+        <div className="mt-2">
+          <Check
+            checked={settings.avatarAnimations}
+            onChange={(value) => updateSetting("avatarAnimations", value)}
+            label="Avatar animations"
+          />
+          <Check
+            checked={settings.avatarVoice}
+            onChange={(value) => updateSetting("avatarVoice", value)}
+            label="Avatar voice"
+          />
+          <label className="mt-2 block">
+            <span className="flex items-center justify-between text-[15px]">
+              <span>Voice volume</span>
+              <span className="tabular-nums text-muted">{Math.round(settings.voiceVolume * 100)}%</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={settings.voiceVolume}
+              disabled={!settings.avatarVoice}
+              onChange={(event) => updateSetting("voiceVolume", Number(event.target.value))}
+              className="mt-2 w-full accent-[#1f5a52]"
+              aria-label="Voice volume"
+            />
+          </label>
+          <Row label="Reaction frequency">
+            <select
+              className="field !w-auto min-w-28"
+              value={settings.reactionFrequency}
+              onChange={(event) => updateSetting("reactionFrequency", event.target.value as typeof settings.reactionFrequency)}
+              aria-label="Reaction frequency"
+            >
+              <option value="low">Low</option>
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+            </select>
+          </Row>
+          <Check
+            checked={settings.ambientSounds}
+            onChange={(value) => updateSetting("ambientSounds", value)}
+            label="Ambient character sounds"
+          />
+          {settings.reducedMotion ? (
+            <p className="mt-1 text-sm text-muted">Reduce motion is on, so expressive gestures stay still. Voice remains independent.</p>
+          ) : null}
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Voice clips are synthetic placeholder tones until recorded Mandarin voice lines are supplied.
+          </p>
+        </div>
+      </section>
+
+      <section className="mt-8 border-t border-line pt-5">
         <h3 className="text-base font-semibold">Avatar physics</h3>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Optional soft-body motion and outfit preview on your own avatar. It runs on this device only and is off by default.
