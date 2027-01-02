@@ -25,11 +25,11 @@ import {
   DISCARD_TILE_DEPTH,
   DISCARD_TILE_WIDTH,
   HAND_TILE_HEIGHT,
-  MELD_ROW_RADIAL,
   MELD_TILE_DEPTH,
   MELD_TILE_HEIGHT,
   MELD_TILE_WIDTH,
   localToWorld,
+  meldPlacements,
   seatFrame,
 } from "@/lib/tableLayout";
 import { avatarClipForSeat } from "@/lib/presentation";
@@ -123,43 +123,20 @@ function MeldRow({
   melds: Meld[];
   frame: ReturnType<typeof seatFrame>;
 }) {
-  const placed = useMemo(() => {
-    const out: Array<{ tile: TileKind; pos: [number, number, number]; down: boolean }> = [];
-    if (melds.length === 0) return out;
-    const step = MELD_TILE_WIDTH * 1.02;
-    const meldGap = MELD_TILE_WIDTH * 0.55;
-    const totalWidth =
-      melds.reduce((sum, meld) => sum + meld.tiles.length * step, 0) +
-      Math.max(0, melds.length - 1) * meldGap;
-    let cursor = -totalWidth / 2 + step / 2;
-    for (const meld of melds) {
-      const tiles = meld.tiles;
-      for (let i = 0; i < tiles.length; i++) {
-        const tangent = cursor + i * step;
-        const [x, z] = localToWorld(frame, MELD_ROW_RADIAL, tangent);
-        out.push({
-          tile: tiles[i],
-          pos: [x, TABLE_TOP, z],
-          down: false,
-        });
-      }
-      cursor += tiles.length * step + meldGap;
-    }
-    return out;
-  }, [melds, frame]);
+  const placed = useMemo(() => meldPlacements(melds, frame), [melds, frame]);
 
   return (
     <group>
-      {placed.map((item, index) => (
+      {placed.map((item) => (
         <TableTile
-          key={index}
-          kind={item.tile}
-          position={item.pos}
-          rotationY={frame.angle}
+          key={`${item.meldIndex}-${item.tileIndex}`}
+          kind={item.tile as TileKind}
+          position={[item.x, TABLE_TOP, item.z]}
+          rotationY={item.rotationY}
           width={MELD_TILE_WIDTH}
           depth={MELD_TILE_DEPTH}
           height={MELD_TILE_HEIGHT}
-          faceDown={item.down}
+          faceDown={false}
         />
       ))}
     </group>

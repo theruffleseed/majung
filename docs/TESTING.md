@@ -36,7 +36,7 @@ pnpm --filter @maju-ng/ui test
 # RUN_PRISMA_TESTS=1 + DATABASE_URL)
 pnpm --filter @maju-ng/game-server test
 
-# web helpers, render/presentation smoke tests and live connection test (70 tests)
+# web helpers, render/presentation smoke tests and live connection test (73 tests)
 pnpm --filter @maju-ng/web test
 ```
 
@@ -123,7 +123,7 @@ the server-side timeout durations (production default is 1):
   - `tests/hand3d.test.ts`: visual hand ID reconciliation across sorts/draws/removals, the 3D hand interaction state machine (tap, drag, target, pending, rejection, cancel) and seat arc placement.
   - Character Studio helpers in `tests/helpers.test.ts`: legacy profile migration, custom character persistence, saved-outfit validation/cap/delete, and modular outfit painter coverage/colour independence.
   - `tests/tableSequence.test.ts`: explicit wall layout, draw/tail-replacement origins, event-order animation queue, claimed-discard meld transition and reconnect/new-hand replay suppression.
-  - `tests/tableLayout.test.ts`: square table cardinal sides (three occupied, empty top side), seated avatar/chair/table human-scale proportions, chest clearance, hand reach, straight hand/discard/meld/bonus placement fitting inside the table bounds, canonical two-layer tile size/layer split, flush wall stacks and cached rounded/beveled tile geometry.
+  - `tests/tableLayout.test.ts`: square table cardinal sides (three occupied, empty top side), seated avatar/chair/table human-scale proportions, chest clearance, hand reach, straight hand/discard/meld/bonus placement fitting inside the table bounds, canonical two-layer tile size/layer split, flush wall stacks, cached rounded/beveled tile geometry, inward hand rows and per-seat lower-right chow/kong meld placement.
   - `tests/claims.test.tsx`: sanitized claim option rendering (Win/Pong/Kong/Chow/Pass), contributing tiles, Fei substitutions, distinct Chow alternatives, robbery options, timeout countdown and disabled choices.
   - `tests/presentation.test.tsx`: reaction-to-clip mapping and expiry, avatar clip selection from reactions/result/reduced motion, timer fractions, settlement net deltas, result stage delays, haptic patterns/settings, authoritative result rendering, non-blocking result banner, compact HUD, Solo 2D seat labels and the table error boundary.
   - `tests/avatarReactions.test.ts`: Phase 8 manifests (required expressions/gestures/dances), personality profiles/selection, event→reaction mapping, target-seat resolution, three-player simultaneous reactions, sequence dedupe/new-hand/gap/reconnect suppression, useful-draw privacy, priority interruption/queueing, cooldowns, frequency gating, manual emote dedupe and animation/reduced-motion hiding.

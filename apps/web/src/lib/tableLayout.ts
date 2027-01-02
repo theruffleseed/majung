@@ -64,13 +64,16 @@ export const CHAIR_BACK_HEIGHT = 1.34;
 export const CHAIR_HALF_WIDTH = 0.32;
 export const CHAIR_DEPTH = 0.58;
 
+/** Tight-but-readable spacing for upright hand rows and opponent backs. */
+export const HAND_ROW_SPACING = 1.04;
+
 /** Flat row of tiles along one side of the square table, facing inward. */
 export function rowPlacements(
   count: number,
   frame: SquareSeatFrame,
   radial: number,
   tileWidth: number,
-  spacing = 1.08,
+  spacing = HAND_ROW_SPACING,
 ): Array<{ x: number; z: number; rotationY: number }> {
   if (count <= 0) return [];
   const step = Math.max(0.04, tileWidth * spacing);
@@ -79,6 +82,106 @@ export function rowPlacements(
     const [x, z] = localToWorld(frame, radial, tangent);
     return { x, z, rotationY: frame.angle };
   });
+}
+
+export interface MeldLike {
+  type: string;
+  tiles: readonly string[];
+}
+
+export interface MeldTilePlacement<T extends MeldLike> {
+  meld: T;
+  meldIndex: number;
+  tileIndex: number;
+  tile: T["tiles"][number];
+  /** Seat-frame radial (towards that player's side). */
+  radial: number;
+  /** Seat-frame tangent (+ is the player's right). */
+  tangent: number;
+  x: number;
+  z: number;
+  rotationY: number;
+}
+
+/**
+ * Places each player's exposed melds on the outer shelf of their own side.
+ * Chow and kong groups are anchored at that player's lower-right corner and
+ * grow leftwards; pongs stay centred on the player's own side (or in the
+ * remaining left space when chow/kong groups share the shelf).
+ */
+export function meldPlacements<T extends MeldLike>(
+  melds: readonly T[],
+  frame: SquareSeatFrame,
+): Array<MeldTilePlacement<T>> {
+  if (melds.length === 0) return [];
+  const width = TILE_WIDTH;
+  const step = MELD_TILE_STEP;
+  const gap = MELD_GROUP_GAP;
+  const edgeLimit = TABLE_HALF - MELD_EDGE_MARGIN;
+  const centerLimit = edgeLimit - width / 2;
+  const groupWidth = (n: number): number => Math.max(0, n - 1) * step + width;
+  const totalWidth = (groups: readonly T[]): number =>
+    groups.reduce((sum, group) => sum + groupWidth(group.tiles.length), 0) +
+    Math.max(0, groups.length - 1) * gap;
+
+  const cornerGroups = melds
+    .map((meld, meldIndex) => ({ meld, meldIndex }))
+    .filter((entry) => entry.meld.type !== "PONG");
+  const pongGroups = melds
+    .map((meld, meldIndex) => ({ meld, meldIndex }))
+    .filter((entry) => entry.meld.type === "PONG");
+
+  const out: Array<MeldTilePlacement<T>> = [];
+  const placeGroups = (groups: Array<{ meld: T; meldIndex: number }>, leftEdge: number): number => {
+    let cursor = leftEdge + width / 2;
+    for (const { meld, meldIndex } of groups) {
+      for (let tileIndex = 0; tileIndex < meld.tiles.length; tileIndex++) {
+        const tangent = cursor + tileIndex * step;
+        const [x, z] = localToWorld(frame, MELD_ROW_RADIAL, tangent);
+        out.push({
+          meld,
+          meldIndex,
+          tileIndex,
+          tile: meld.tiles[tileIndex]!,
+          radial: MELD_ROW_RADIAL,
+          tangent,
+          x,
+          z,
+          rotationY: frame.angle,
+        });
+      }
+      cursor += Math.max(0, meld.tiles.length - 1) * step + width + gap;
+    }
+    return cursor - gap + width / 2 - width / 2;
+  };
+
+  const cornerWidth = totalWidth(cornerGroups.map((entry) => entry.meld));
+  const cornerLeft = cornerGroups.length > 0 ? edgeLimit - cornerWidth : edgeLimit;
+  if (cornerGroups.length > 0) {
+    placeGroups(cornerGroups, cornerLeft);
+  }
+
+  if (pongGroups.length > 0) {
+    const pongWidth = totalWidth(pongGroups.map((entry) => entry.meld));
+    let pongLeft: number;
+    if (cornerGroups.length > 0) {
+      const availableLeft = -edgeLimit;
+      const availableRight = cornerLeft - gap;
+      const availableWidth = Math.max(0, availableRight - availableLeft);
+      pongLeft = availableWidth >= pongWidth
+        ? availableLeft + (availableWidth - pongWidth) / 2
+        : availableLeft;
+    } else {
+      pongLeft = -pongWidth / 2;
+    }
+    placeGroups(pongGroups, pongLeft);
+  }
+
+  // Guard against any pathological overflow from malformed large meld arrays.
+  return out.map((entry) => ({
+    ...entry,
+    tangent: Math.max(-centerLimit, Math.min(centerLimit, entry.tangent)),
+  }));
 }
 
 /** Canonical physical tile dimensions (one size for all table zones). */
@@ -94,15 +197,20 @@ export const TILE_UPRIGHT_TILT = (8 * Math.PI) / 180;
 export const HAND_TILE_WIDTH = TILE_WIDTH;
 export const HAND_TILE_DEPTH = TILE_DEPTH;
 export const HAND_TILE_HEIGHT = TILE_THICKNESS;
-export const HAND_ROW_RADIAL = TABLE_HALF - 0.05;
+export const HAND_ROW_RADIAL = 0.805;
 export const OPPONENT_HAND_TILE_WIDTH = TILE_WIDTH;
 export const OPPONENT_HAND_TILE_DEPTH = TILE_DEPTH;
 export const OPPONENT_HAND_TILE_HEIGHT = TILE_THICKNESS;
-export const OPPONENT_HAND_RADIAL = TABLE_HALF - 0.05;
+export const OPPONENT_HAND_RADIAL = 0.805;
 export const MELD_TILE_WIDTH = TILE_WIDTH;
 export const MELD_TILE_DEPTH = TILE_DEPTH;
 export const MELD_TILE_HEIGHT = TILE_THICKNESS;
-export const MELD_ROW_RADIAL = 0.87;
+/** Outer-edge meld shelf between the hand row and the table rim. */
+export const MELD_ROW_RADIAL = 0.955;
+/** Grouped meld tiles sit flush with slight overlap so even 4 kongs fit one edge. */
+export const MELD_TILE_STEP = 0.115;
+export const MELD_GROUP_GAP = 0.018;
+export const MELD_EDGE_MARGIN = 0.02;
 export const BONUS_TILE_WIDTH = TILE_WIDTH;
 export const BONUS_TILE_DEPTH = TILE_DEPTH;
 export const BONUS_RADIAL = 0.62;

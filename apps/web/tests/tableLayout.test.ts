@@ -23,6 +23,12 @@ import {
   SEATED_PELVIS_Y,
   TABLE_HALF,
   TABLE_SIDE,
+  MELD_GROUP_GAP,
+  MELD_TILE_STEP,
+  HAND_TILE_HEIGHT,
+  TILE_DEPTH,
+  TILE_WIDTH,
+  meldPlacements,
   rowPlacements,
   seatFrame,
 } from "../src/lib/tableLayout.ts";
@@ -90,7 +96,7 @@ test("hand rows, discard piles, melds and bonuses fit on the square table sides"
       assert.ok(Math.abs(point[0]) <= TABLE_HALF && Math.abs(point[2]) <= TABLE_HALF, "anchor on table");
     }
   }
-  assert.ok(MELD_ROW_RADIAL < OPPONENT_HAND_RADIAL);
+  assert.ok(MELD_ROW_RADIAL > OPPONENT_HAND_RADIAL);
   assert.equal(DISCARD_COLUMNS, 8);
 });
 
@@ -172,4 +178,66 @@ test("rounded tile geometry is beveled, correctly sized and cached", async () =>
   const plane = getTilePlaneGeometry(0.1, 0.14);
   assert.equal(plane, getTilePlaneGeometry(0.1, 0.14));
   assert.ok(plane.attributes.position.count === 4);
+});
+
+
+test("hand rows sit inboard of the seated avatars and clear of discards and melds", () => {
+  assert.ok(HAND_ROW_RADIAL <= TABLE_HALF - 0.2, "local hand moved towards table centre");
+  assert.equal(OPPONENT_HAND_RADIAL, HAND_ROW_RADIAL);
+  const handInner = HAND_ROW_RADIAL - HAND_TILE_HEIGHT / 2;
+  const handOuter = HAND_ROW_RADIAL + HAND_TILE_HEIGHT / 2;
+  assert.ok(handInner > 0.77, "hand clears the outer discard row");
+  assert.ok(handOuter < 0.85, "hand stays clear of seated hands near the table edge");
+  assert.ok(MELD_ROW_RADIAL - TILE_DEPTH / 2 > handOuter, "meld shelf sits outside the hand row");
+  assert.ok(MELD_ROW_RADIAL + TILE_DEPTH / 2 <= TABLE_HALF, "meld shelf fits inside the table");
+  // 13 opponent backs keep clear of the corner meld shelf on the adjacent side.
+  const backs = rowPlacements(13, seatFrame(1), OPPONENT_HAND_RADIAL, TILE_WIDTH);
+  const maxTangent = Math.max(...backs.map((p) => Math.abs(p.z))) + TILE_WIDTH / 2;
+  assert.ok(maxTangent < MELD_ROW_RADIAL - TILE_DEPTH / 2, "opponent row stops short of adjacent corner melds");
+});
+
+test("chow and kong groups anchor at each player's own lower-right corner", () => {
+  for (const rel of [0, 1, 2] as const) {
+    const frame = seatFrame(rel);
+    const melds = [
+      { type: "CHOW", tiles: ["3d", "4d", "5d"] },
+      { type: "KONG", tiles: ["E", "E", "E", "E"] },
+      { type: "PONG", tiles: ["1d", "1d", "1d"] },
+    ] as const;
+    const placed = meldPlacements(melds, frame);
+    assert.equal(placed.length, 10);
+    const corner = placed.filter((entry) => entry.meld.type !== "PONG");
+    const pongs = placed.filter((entry) => entry.meld.type === "PONG");
+    assert.ok(corner.length === 7 && pongs.length === 3);
+    // The rightmost chow/kong tile sits at the positive-tangent (player's right) table edge.
+    const rightmost = Math.max(...corner.map((entry) => entry.tangent));
+    assert.ok(Math.abs(rightmost + TILE_WIDTH / 2 - (TABLE_HALF - 0.02)) < 1e-6);
+    assert.ok(corner.every((entry) => entry.tangent > 0), "chow/kong groups live in the lower-right corner");
+    // Pongs remain on the player's side, to the left of corner melds without overlap.
+    const cornerLeft = Math.min(...corner.map((entry) => entry.tangent)) - TILE_WIDTH / 2;
+    const pongRight = Math.max(...pongs.map((entry) => entry.tangent)) + TILE_WIDTH / 2;
+    assert.ok(pongRight <= cornerLeft - MELD_GROUP_GAP + 1e-6);
+    assert.ok(pongs.every((entry) => Math.abs(entry.radial - MELD_ROW_RADIAL) < 1e-9));
+    // All tiles remain on the table surface.
+    assert.ok(placed.every((entry) => Math.abs(entry.tangent) + TILE_WIDTH / 2 <= TABLE_HALF));
+    assert.ok(placed.every((entry) => entry.radial + TILE_DEPTH / 2 <= TABLE_HALF));
+    assert.ok(placed.every((entry) => entry.rotationY === frame.angle));
+  }
+});
+
+test("pongs stay centred per-seat and four kongs still fit the edge shelf", () => {
+  const frame = seatFrame(0);
+  const pongs = [
+    { type: "PONG", tiles: ["1d", "1d", "1d"] },
+    { type: "PONG", tiles: ["2d", "2d", "2d"] },
+  ] as const;
+  const placedPongs = meldPlacements(pongs, frame);
+  const tangents = placedPongs.map((entry) => entry.tangent);
+  assert.ok(Math.abs(Math.min(...tangents) + Math.max(...tangents)) < 1e-6, "pongs centred on the seat");
+  const kongs = [0, 1, 2, 3].map(() => ({ type: "KONG" as const, tiles: ["E", "E", "E", "E"] }));
+  const placedKongs = meldPlacements(kongs, frame);
+  assert.equal(placedKongs.length, 16);
+  assert.ok(placedKongs.every((entry) => Math.abs(entry.tangent) + TILE_WIDTH / 2 <= TABLE_HALF));
+  assert.ok(Math.max(...placedKongs.map((entry) => entry.tangent)) > 0.85, "right-anchored at the corner");
+  assert.ok(MELD_TILE_STEP < TILE_WIDTH, "dense shelf tiles overlap slightly instead of overflowing");
 });
