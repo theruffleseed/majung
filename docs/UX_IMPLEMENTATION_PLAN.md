@@ -1,0 +1,122 @@
+# Physical Table UX — Implementation Plan
+
+**Status:** Phase 0 prepared; Phase 1 not started.  
+**Confirmed direction:** physical tile interaction, seat-perspective camera, integrated 3D local hand.
+
+## 1. Scope and invariants
+
+This is a client presentation/interaction refactor. Preserve the existing mahjong engine, Colyseus server, room protocol, rulesets, scoring, and sanitised snapshots. The server remains authoritative: visual optimism is temporary; only an accepted authoritative action commits a discard. Rejection, timeout, or reconnect reconciles from the server. Do not alter Malaysian 3-player rules.
+
+## 2. Current baseline (reviewed 2027-01-02)
+
+- `apps/web/src/components/Table3D.tsx` owns the R3F scene, table, avatars, melds, discards and approximate wall. Camera is hard-coded at `(0, 6.9, 8.9)`, not a deliberate seat-relative camera.
+- `GameScreen.tsx` renders Table3D and the local hand separately. It passes sorted `TileKind[]` to `HandStrip`.
+- `HandStrip.tsx` is a 2D strip with tap-twice-to-discard; selection is array-index based and keys are tile-kind plus index, not stable visual identity.
+- The wall is approximated from `wallRemaining`; it does not represent actual draw-head/tail or replacement-draw position.
+- Preserve the 2D fallback, WebGL detection, ActionBar, ResultPanel, reconnect flow, and existing server action validation.
+
+## 3. Interaction contract
+
+### Camera and seats
+- Local player is always at the near/front edge; opponents are left and right.
+- Convert server seats to viewer-relative presentation coordinates only. Never rewrite server seat identity.
+- Use a stable, slightly elevated seated viewpoint. Keep local hand, both opponents, centre discards and relevant melds readable on mobile.
+- No unrestricted orbit during a hand. Any focus movement is brief/bounded and respects reduced-motion settings.
+
+### Integrated hand and privacy
+- Local concealed tiles are 3D face-up tiles physically arranged on the near table edge and oriented toward the player.
+- Opponent concealed hands render backs only, using public `handCount`; opponent tile kinds must never enter the render model.
+- Preserve sorted ordering and forbidden-discard feedback. Remove the separate DOM hand from 3D mode once the integrated hand is ready; retain accessible fallback controls.
+
+### Physical interaction
+- Tap-to-select and touch/mouse drag-to-discard use the same state machine: idle → selected/dragging → pending → accepted/idle or rejected/selected.
+- Only enable interaction during the viewer's legal discard turn. Forbidden tiles remain visibly unavailable.
+- Prevent duplicate submissions while pending. Releasing outside the discard zone cancels or returns to selected; it must not submit.
+- Use lift, shadow and slight tilt for feedback. No free rigid-body physics for gameplay tiles.
+
+### Visual identity and events
+- Add client-only visual tile IDs; never send them to the server or use them for legality.
+- IDs should survive sorting/re-rendering. Where identical copies cannot be distinguished by the engine, reconcile deterministically using previous hand plus confirmed events.
+- Use authoritative event sequence numbers to deduplicate/order draw, discard, replacement, claim, meld and result animations.
+- On reconnect, rebuild from the latest sanitised snapshot and suppress historical animation replay. Animate only information visible to that seat.
+
+## 4. Component boundaries
+
+Keep repository conventions; extract incrementally under existing `apps/web/src/components` and `apps/web/src/lib` rather than adding a package prematurely.
+
+Suggested responsibilities:
+- `Table3D`: scene composition and Canvas boundary.
+- `SeatCamera`: viewer-relative camera and responsive framing.
+- `TableGeometry`: table, felt, trim and centre.
+- `PlayerSeat3D`: avatar, name/score/turn marker and opponent hand backs.
+- `ConcealedHand3D`: local face-up hand, layout and selection.
+- `Tile3D`: reusable geometry/material and interaction surface.
+- `TileInteractionController`: select/drag/pending/discard-target state.
+- `Wall3D`: explicit wall layout and draw positions.
+- `DiscardArea3D` / `MeldArea3D`: per-seat public state.
+- `GameEventAnimator`: sequence-aware animation queue.
+
+Names are guidance, not a mandate. Prefer small extractions over a wholesale scene rewrite.
+
+## 5. Protocol/privacy invariants
+
+- No protocol change is authorised by this plan.
+- Engine/server remain sole authorities for legal actions, claim priority, settlement and turn progression.
+- Local hand data comes only from the viewer's private PlayerView; opponent hands use public counts only.
+- Any protocol change requires a demonstrated need and separate review plus sanitisation/replay/reconnect tests.
+- Animation state is ephemeral client presentation state, never game truth.
+
+## 6. Accessibility and performance
+
+- Keep the 2D fallback and a usable tap interaction; respect reduced motion.
+- Maintain visible focus, selected, disabled and pending states; critical actions remain accessible.
+- Target ≥30 FPS on agreed baseline mobile devices, 60 FPS preferred.
+- Lazy-load avatar/animation assets, select lower GLB tiers on mobile, compress textures where practical, instance repeated static geometry, and dispose replaced resources.
+- Do not load every avatar quality tier or animation at match start.
+
+## 7. Delivery phases and gates
+
+### Phase 0 — UX and implementation preparation
+- [x] Confirm physical interaction, seat-perspective camera, integrated local hand.
+- [x] Audit current scene, hand, camera, wall and fallback.
+- [x] Record server authority, privacy, reconnect and accessibility invariants.
+- [x] Define component boundaries and acceptance gates.
+- [ ] Confirm baseline phone/browser devices for performance sign-off.
+
+### Phase 1 — Seat-perspective foundation
+Extract viewer-relative seat mapping and camera; position local seat front and opponents left/right; reposition avatars, meld/discard regions and centre. Keep current hand strip and 2D fallback temporarily.  
+**Acceptance:** each viewer sees themselves front; all seats/centre readable; server seats and game state unchanged.
+
+### Phase 2 — Physical tiles and integrated hand
+Add stable client-only visual IDs and reconciliation tests; render local hand in 3D and opponent backs from public counts; implement select/lift/drag/target/pending/rejection/cancel.  
+**Acceptance:** no duplicate hand UI in 3D; no duplicate discard; rejected action restores; identical copies remain stable.
+
+### Phase 3 — Physical table sequence
+Replace approximate wall with explicit visual layout and draw/replacement positions driven by authoritative state/events; animate draw, discard, bonus replacement, meld and claimed-discard transitions.  
+**Acceptance:** event order correct, claimed discard handled correctly, reconnect does not replay old animations.
+
+### Phase 4 — Claims and decisions
+Present legal choices and contributing tiles from sanitised claim options; handle Chow alternatives, Pong/Kong/Win, pass, robbery and timeout.  
+**Acceptance:** UI offers only server-provided options and never decides priority/scoring.
+
+### Phase 5 — Results and polish
+Add result choreography, avatar reactions, HUD refinement, audio/haptics and settings.  
+**Acceptance:** presentation agrees with authoritative result/settlement; effects never block decisions.
+
+### Phase 6 — Real-device validation
+Test three players on iOS Safari and Android Chrome, portrait/landscape, background/resume, reconnect, full matches, reduced motion and fallback.  
+**Acceptance:** no stuck gestures, missing/duplicated tiles, duplicate actions, privacy leaks or blocking defects; ≥30 FPS on agreed baseline devices.
+
+## 8. Test requirements
+
+Add focused tests per phase: viewer-relative seat mapping for all viewer seats; responsive camera/layout calculations; visual-ID reconciliation with duplicate kinds/draw/discard/sort/reconnect; interaction transitions including forbidden/pending/duplicate/rejection/cancel; event deduplication and replay suppression; and an assertion that opponent concealed kinds never reach the render model.
+
+Run workspace typecheck and relevant web tests after each phase. A successful build alone does not complete a phase.
+
+## 9. Technical reference
+
+React Three Fiber supports pointer events on raycastable objects and pointer capture, but its pointer-capture semantics differ from the DOM. Drag handling must be tested on real touch devices. See [R3F Events](https://r3f.docs.pmnd.rs/api/events).
+
+## 10. Out of scope
+
+No rule/scoring changes; no replacement of Colyseus, engine, room lifecycle or networking; no per-frame physics over WebSockets; no unrestricted orbit or rigid-body tile simulation; no monetisation, AI opponents or unrelated avatar expansion.
