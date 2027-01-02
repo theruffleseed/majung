@@ -11,6 +11,8 @@ export interface Table2DProps {
   game: ClientGameState;
   lobby: LobbyView | null;
   viewer: Seat;
+  /** Optional explicit seat labels (used by Solo Test Mode where there is no lobby). */
+  labels?: [string, string, string];
 }
 
 function meldLabel(type: string): string {
@@ -32,6 +34,7 @@ function SeatChip({
   player,
   viewer,
   game,
+  labels,
   compact = false,
 }: {
   seat: Seat;
@@ -39,6 +42,7 @@ function SeatChip({
   player: Player;
   viewer: Seat;
   game: ClientGameState;
+  labels?: [string, string, string];
   compact?: boolean;
 }) {
   const member = lobby?.seats?.[seat] ?? null;
@@ -55,7 +59,7 @@ function SeatChip({
       <div className="min-w-0 flex-1 leading-tight">
         <div className="flex items-center gap-1">
           <span className="truncate text-[11px] font-semibold">
-            {member?.name ?? `Seat ${seat + 1}`}
+            {labels?.[seat] ?? member?.name ?? `Seat ${seat + 1}`}
             {seat === viewer ? " (you)" : ""}
           </span>
           {isWinner ? <span className="text-[10px] font-semibold text-[#e6c85a]">Win</span> : null}
@@ -148,7 +152,7 @@ function PublicZone({
   );
 }
 
-export function Table2D({ game, lobby, viewer }: Table2DProps) {
+export function Table2D({ game, lobby, viewer, labels }: Table2DProps) {
   const prevSeat = ((viewer + 2) % 3) as Seat;
   const nextSeat = ((viewer + 1) % 3) as Seat;
   const prev = game.players[prevSeat];
@@ -164,7 +168,7 @@ export function Table2D({ game, lobby, viewer }: Table2DProps) {
     <div className="relative h-full w-full overflow-hidden rounded-2xl border border-[#2e443f] bg-[#16443e] p-2 text-paper">
       <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-1.5">
         <div className="min-w-0 overflow-hidden">
-          <SeatChip seat={prevSeat} lobby={lobby} player={prev} viewer={viewer} game={game} compact />
+          <SeatChip seat={prevSeat} lobby={lobby} player={prev} viewer={viewer} game={game} labels={labels} compact />
         </div>
 
         <div className="flex flex-col items-center justify-center gap-0.5 rounded-xl bg-[#12201d]/55 px-1 py-1 text-center">
@@ -179,14 +183,14 @@ export function Table2D({ game, lobby, viewer }: Table2DProps) {
             <div className="mt-1 flex flex-col items-center">
               <TileWrap tile={lastAssigned.tile} height={36} highlight />
               <span className="mt-0.5 text-[9px] text-[#9fb2aa]">
-                {lastAssigned.seat === viewer ? "Your" : `${lobby?.seats?.[lastAssigned.seat]?.name ?? "Seat"}’s`} discard
+                {lastAssigned.seat === viewer ? "Your" : `${labels?.[lastAssigned.seat] ?? lobby?.seats?.[lastAssigned.seat]?.name ?? "Seat"}’s`} discard
               </span>
             </div>
           ) : null}
         </div>
 
         <div className="min-w-0 overflow-hidden">
-          <SeatChip seat={nextSeat} lobby={lobby} player={next} viewer={viewer} game={game} compact />
+          <SeatChip seat={nextSeat} lobby={lobby} player={next} viewer={viewer} game={game} labels={labels} compact />
         </div>
 
         <div className="min-h-0 min-w-0">
@@ -201,7 +205,7 @@ export function Table2D({ game, lobby, viewer }: Table2DProps) {
 
         <div className="col-span-3 flex min-h-0 items-start gap-2 rounded-xl bg-[#12201d]/35 p-1.5">
           <div className="w-[36%] flex-none sm:w-[28%]">
-            <SeatChip seat={viewer} lobby={lobby} player={self} viewer={viewer} game={game} compact />
+            <SeatChip seat={viewer} lobby={lobby} player={self} viewer={viewer} game={game} labels={labels} compact />
           </div>
           <div className="min-w-0 flex-1">
             <PublicZone player={self} lastDiscard={discardSeat === viewer} tileHeight={28} />

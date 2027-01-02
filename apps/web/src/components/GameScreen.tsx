@@ -42,12 +42,13 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
   const connectionStatus = useGameStore((state) => state.status);
   const now = useServerNow(250);
   const [webgl, setWebgl] = useState<boolean | null>(null);
+  const [tableFailed, setTableFailed] = useState(false);
 
   useEffect(() => {
     setWebgl(hasWebGL());
   }, []);
 
-  const use3d = settings.tableMode === "3d" && webgl !== false;
+  const use3d = settings.tableMode === "3d" && webgl !== false && !tableFailed;
   const showResult = game.phase === "ROUND_COMPLETED" && Boolean(game.result);
 
   const own = game.players[viewer];
@@ -118,7 +119,10 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
 
       <div className="relative min-h-[190px] flex-1 px-2 pb-1 sm:px-4">
         {use3d ? (
-          <TableBoundary fallback={<Table2D game={game} lobby={lobby} viewer={viewer} />}>
+          <TableBoundary
+            onFallback={() => setTableFailed(true)}
+            fallback={<Table2D game={game} lobby={lobby} viewer={viewer} />}
+          >
             <Table3D
               game={game}
               lobby={lobby}

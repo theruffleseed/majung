@@ -5,6 +5,8 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 interface TableBoundaryProps {
   fallback: ReactNode;
   children: ReactNode;
+  /** Lets the parent switch its layout (for example to show the 2D hand strip). */
+  onFallback?: () => void;
 }
 
 interface TableBoundaryState {
@@ -25,6 +27,7 @@ export class TableBoundary extends Component<TableBoundaryProps, TableBoundarySt
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     // Logged for diagnostics; the fallback table keeps the match playable.
     console.error("[table] 3D table failed; showing the 2D table instead.", error, info.componentStack);
+    this.props.onFallback?.();
   }
 
   override render(): ReactNode {

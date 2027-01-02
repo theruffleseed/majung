@@ -35,7 +35,7 @@ pnpm --filter @maju-ng/ui test
 # RUN_PRISMA_TESTS=1 + DATABASE_URL)
 pnpm --filter @maju-ng/game-server test
 
-# web helpers, render/presentation smoke tests and live connection test (37 tests)
+# web helpers, render/presentation smoke tests and live connection test (38 tests)
 pnpm --filter @maju-ng/web test
 ```
 
@@ -109,7 +109,7 @@ the server-side timeout durations (production default is 1):
   - `tests/hand3d.test.ts`: visual hand ID reconciliation across sorts/draws/removals, the 3D hand interaction state machine (tap, drag, target, pending, rejection, cancel) and seat arc placement.
   - `tests/tableSequence.test.ts`: explicit wall layout, draw/tail-replacement origins, event-order animation queue, claimed-discard meld transition and reconnect/new-hand replay suppression.
   - `tests/claims.test.tsx`: sanitized claim option rendering (Win/Pong/Kong/Chow/Pass), contributing tiles, Fei substitutions, distinct Chow alternatives, robbery options, timeout countdown and disabled choices.
-  - `tests/presentation.test.tsx`: reaction-to-clip mapping and expiry, avatar clip selection from reactions/result/reduced motion, timer fractions, settlement net deltas, result stage delays, haptic patterns/settings, authoritative result rendering, non-blocking result banner and compact HUD.
+  - `tests/presentation.test.tsx`: reaction-to-clip mapping and expiry, avatar clip selection from reactions/result/reduced motion, timer fractions, settlement net deltas, result stage delays, haptic patterns/settings, authoritative result rendering, non-blocking result banner, compact HUD, Solo 2D seat labels and the table error boundary.
   - `tests/render.test.tsx`: server-side render smoke tests for the avatar preview and editor, hand
     strip, action bar (self turn, claim and robbery choices), 2D table and result panel. These
     catch render-time crashes and missing labels without needing a browser.

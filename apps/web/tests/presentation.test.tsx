@@ -21,6 +21,8 @@ import { ResultBanner } from "../src/components/ResultBanner.tsx";
 import { ResultPanel } from "../src/components/ResultPanel.tsx";
 import { ResultSummary } from "../src/components/ResultSummary.tsx";
 import { TableHud } from "../src/components/TableHud.tsx";
+import { Table2D } from "../src/components/Table2D.tsx";
+import { TableBoundary } from "../src/components/TableBoundary.tsx";
 
 (globalThis as Record<string, unknown>).React = React;
 
@@ -261,6 +263,28 @@ describe("phase 5 result and HUD rendering", () => {
     assert.match(bannerHtml, /You win/);
     assert.match(bannerHtml, /10 fan/);
     assert.match(bannerHtml, /pointer-events-none/);
+  });
+
+  it("renders solo seat labels in the 2D fallback and lets the table boundary render healthy children", () => {
+    const game = toClientState(createGame({ seed: "phase6-fallback", dealerSeat: 0 }), 0);
+    const html = stripComments(
+      renderToString(<Table2D game={game} lobby={null} viewer={0} labels={["You", "Bot 1", "Bot 2"]} />),
+    );
+    assert.match(html, /You/);
+    assert.match(html, /Bot 1/);
+    assert.match(html, /Bot 2/);
+    assert.match(html, /in wall/);
+    assert.equal(html.includes("Seat 1"), false);
+
+    const boundaryHtml = stripComments(
+      renderToString(
+        <TableBoundary fallback={<span>2D fallback</span>}>
+          <span>3D table</span>
+        </TableBoundary>,
+      ),
+    );
+    assert.match(boundaryHtml, /3D table/);
+    assert.equal(boundaryHtml.includes("2D fallback"), false);
   });
 
   it("renders the compact HUD with viewer-relative seats, scores, timer and no pointer interception", () => {

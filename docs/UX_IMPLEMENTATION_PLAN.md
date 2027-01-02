@@ -1,6 +1,6 @@
 # Physical Table UX — Implementation Plan
 
-**Status:** Phase 0 complete; Phases 1–5 implemented. Real-device validation (Phase 6) is the remaining gate.  
+**Status:** Phase 0 complete; Phases 1–5 implemented; Phase 6 emulated/automated browser validation complete, physical-device sign-off pending.  
 **Confirmed direction:** physical tile interaction, seat-perspective camera, integrated 3D local hand.
 
 ## 1. Scope and invariants
@@ -127,8 +127,14 @@ Names are guidance, not a mandate. Prefer small extractions over a wholesale sce
 **Acceptance:** presentation agrees with authoritative result/settlement; effects are CSS-only or render-only and never intercept or delay decisions; covered by `tests/presentation.test.tsx`, `tests/render.test.tsx` and local browser checks.
 
 ### Phase 6 — Real-device validation
-Test three players on iOS Safari and Android Chrome, portrait/landscape, background/resume, reconnect, full matches, reduced motion and fallback.  
-**Acceptance:** no stuck gestures, missing/duplicated tiles, duplicate actions, privacy leaks or blocking defects; ≥30 FPS on agreed baseline devices.
+- [x] Emulated mobile browser matrix (Chromium/ANGLE with Android Chrome UA portrait/landscape, iPhone Safari UA emulation, 360×640 small phone): touch tap-twice discard and touch drag-to-discard, no console errors, hit targets reachable by scrolling on short Solo layouts; multiplayer landscape HUD/table fit inside the viewport with no horizontal overflow.
+- [x] Three-player live match validation: room create/join/start, all three viewer-relative HUD/seat perspectives, forced socket drop → Reconnecting banner → automatic reconnect restoring the saved seat, hand count, session and HUD.
+- [x] Background/resume lifecycle simulation via CDP: pending claim/bot timers resolve after resume and a fresh touch discard works without stuck state.
+- [x] Full-match browser validation to **Match complete** (32 logged hands in automated 2D run; 14 hands in 3D run) with Next-hand transitions, zero-sum match-score deltas on every hand, and New-match action; no duplicate/missing hand tiles or console errors.
+- [x] Reduced-motion validation for both OS `prefers-reduced-motion: reduce` and in-app Reduce motion: result stages/banners compute `animationName: none`, Next hand stays usable, and play continues normally.
+- [x] Fallback validation: explicit 2D mode and a forced no-WebGL context render the 2D table with visible accessible HandStrip and working discard. Fixed Solo Test Mode to honour `tableMode` / WebGL availability via `TableBoundary` + `Table2D` labels, and propagate runtime 3D failures to the 2D hand strip.
+- [ ] Physical iOS Safari and Android Chrome sign-off on agreed baseline devices, including ≥30 FPS performance measurement. Not available in this environment (only Chromium is installed and WebGL runs through software rendering); tracked in `docs/PHASE_6_VALIDATION.md`.
+**Acceptance:** automated/emulated validation found no stuck gestures, missing/duplicated tiles, duplicate actions or blocking defects; privacy remains covered by engine/server hidden-information tests and public `handCount`-only opponent backs. Hardware performance/real-device sign-off remains the only open gate.
 
 ## 8. Test requirements
 

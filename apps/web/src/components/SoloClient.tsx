@@ -13,6 +13,9 @@ import { playSound } from "@/lib/sound";
 import { useGameStore } from "@/lib/store";
 import { ResultBanner } from "@/components/ResultBanner";
 import { ResultSummary } from "@/components/ResultSummary";
+import { Table2D } from "@/components/Table2D";
+import { TableBoundary } from "@/components/TableBoundary";
+import { hasWebGL } from "@/lib/webgl";
 
 const Table3D = dynamic(() => import("@/components/Table3D"), { ssr: false, loading: () => <div className="flex h-full items-center justify-center text-sm text-[#c6d4ce]">Loading 3D table…</div> });
 const HUMAN: Seat = 0;
@@ -143,11 +146,18 @@ function botAction(state: GameState, seat: Seat, style: BotStyle): GameAction | 
   return { type: "DISCARD", seat, tile: ranked[0] };
 }
 
+const SOLO_LABELS: [string, string, string] = ["You", "Bot 1", "Bot 2"];
+
 export function SoloClient() {
   const reactions = useGameStore((s) => s.reactions);
-  const physicsOn = useGameStore(
-    (s) => s.settings.adultConfirmed && s.settings.adultPhysics && !s.settings.reducedMotion,
-  );
+  const settings = useGameStore((s) => s.settings);
+  const physicsOn = settings.adultConfirmed && settings.adultPhysics && !settings.reducedMotion;
+  const [webgl, setWebgl] = useState<boolean | null>(null);
+  const [tableFailed, setTableFailed] = useState(false);
+  useEffect(() => {
+    setWebgl(hasWebGL());
+  }, []);
+  const use3d = settings.tableMode === "3d" && webgl !== false && !tableFailed;
   const [seed, setSeed] = useState(1);
   const [game, setGame] = useState<GameState>(() => createGame({ seed: "maju-ng-solo-1", dealerSeat: 0 }));
   const [speed, setSpeed] = useState<"normal" | "fast" | "instant">("normal");
@@ -265,28 +275,45 @@ export function SoloClient() {
         </div>
         <div className="flex min-h-[260px] flex-1 flex-col">
           <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 pb-1 text-xs text-[#b9c9c1]">
-            <span>Hand {game.handNumber} · {game.phase.replaceAll("_", " ")} · Wall {view.wallRemaining} · Turn: {["You", "Bot 1", "Bot 2"][game.turnSeat]}</span>
-            <span className="text-[10px] text-[#7f9a92]">Pinch/scroll to zoom · drag to pan</span>
+            <span>Hand {game.handNumber} · {game.phase.replaceAll("_", " ")} · Wall {view.wallRemaining} · Turn: {SOLO_LABELS[game.turnSeat]}</span>
+            <span className="text-[10px] text-[#7f9a92]">
+              {use3d ? "Pinch/scroll to zoom · drag to pan" : "2D table · tap a tile twice to discard"}
+            </span>
           </div>
           <div className="relative min-h-[280px] flex-1">
-            <div className="absolute inset-0">
-              <Table3D
-                game={view}
-                lobby={null}
-                viewer={HUMAN}
-                reactions={reactions}
-                soloBots
-                onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })}
-              />
-            </div>
-            <ResultBanner game={view} viewer={HUMAN} labels={["You", "Bot 1", "Bot 2"]} />
+            {use3d ? (
+              <TableBoundary
+                onFallback={() => setTableFailed(true)}
+                fallback={
+                  <div className="absolute inset-0">
+                    <Table2D game={view} lobby={null} viewer={HUMAN} labels={SOLO_LABELS} />
+                  </div>
+                }
+              >
+                <div className="absolute inset-0">
+                  <Table3D
+                    game={view}
+                    lobby={null}
+                    viewer={HUMAN}
+                    reactions={reactions}
+                    soloBots
+                    onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })}
+                  />
+                </div>
+              </TableBoundary>
+            ) : (
+              <div className="absolute inset-0">
+                <Table2D game={view} lobby={null} viewer={HUMAN} labels={SOLO_LABELS} />
+              </div>
+            )}
+            <ResultBanner game={view} viewer={HUMAN} labels={SOLO_LABELS} />
           </div>
           {game.phase === "ROUND_COMPLETED" && view.result ? (
             <div className="scroll-quiet mx-2 my-2 max-h-[55dvh] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink">
               <ResultSummary
                 game={view}
                 viewer={HUMAN}
-                name={(seat) => ["You", "Bot 1", "Bot 2"][seat] ?? `Seat ${seat + 1}`}
+                name={(seat) => SOLO_LABELS[seat] ?? `Seat ${seat + 1}`}
               />
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
                 <button className="btn btn-primary" onClick={nextHand} disabled={game.matchComplete}>Next hand</button>
@@ -326,9 +353,13 @@ export function SoloClient() {
                   </div>
                 ) : null}
               </div>
-              <div className="sr-only">
+              {use3d ? (
+                <div className="sr-only">
+                  <HandStrip tiles={hand} canDiscard={canDiscard} forbidden={self?.forbiddenDiscards ?? []} onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })} />
+                </div>
+              ) : (
                 <HandStrip tiles={hand} canDiscard={canDiscard} forbidden={self?.forbiddenDiscards ?? []} onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })} />
-              </div>
+              )}
             </>
           )}
           {message ? <p role="status" className="px-3 py-1 text-center text-sm text-[#f0ad9e]">{message}</p> : null}
