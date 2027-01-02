@@ -1,0 +1,158 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState } from "react";
+import { createGame, createNextHand, applyAction, getSelfActions, toClientState, type GameAction, type GameState, type Seat, type TileKind } from "@maju-ng/mahjong-engine";
+import { HandStrip } from "@/components/HandStrip";
+import { TopBar } from "@/components/TopBar";
+import { sortedHand } from "@/lib/gameText";
+import { useGameStore } from "@/lib/store";
+
+const Table3D = dynamic(() => import("@/components/Table3D"), { ssr: false, loading: () => <div className="flex h-full items-center justify-center text-sm text-[#c6d4ce]">Loading 3D table…</div> });
+const HUMAN: Seat = 0;
+type BotStyle = "careful" | "aggressive";
+
+function botAction(state: GameState, seat: Seat, style: BotStyle): GameAction | null {
+  if (state.phase === "CLAIM_WINDOW" && state.claimWindow?.eligibleSeats.includes(seat) && !state.claimWindow.responses[seat]) {
+    const option = state.claimWindow.options[seat];
+    if (!option) return { type: "CLAIM_RESPONSE", seat, response: { type: "PASS" } };
+    if (option.canWin) return { type: "CLAIM_RESPONSE", seat, response: { type: "WIN" } };
+    if (option.kong) return { type: "CLAIM_RESPONSE", seat, response: { type: "KONG" } };
+    if (option.pong.length && (style === "aggressive" || option.pong[0].feiSlots === 0)) {
+      const pong = [...option.pong].sort((a, b) => a.feiSlots - b.feiSlots)[0];
+      return { type: "CLAIM_RESPONSE", seat, response: { type: "PONG", feiSlots: pong.feiSlots } };
+    }
+    if (style === "aggressive" && option.chow.length) {
+      const chow = option.chow[0];
+      return { type: "CLAIM_RESPONSE", seat, response: { type: "CHOW", sequenceStart: chow.sequenceStart, feiSlots: chow.feiSlots, representKind: chow.representKind } };
+    }
+    return { type: "CLAIM_RESPONSE", seat, response: { type: "PASS" } };
+  }
+  if (state.phase === "ROBBERY_WINDOW" && state.robberyWindow?.eligibleSeats.includes(seat) && !state.robberyWindow.responses[seat]) {
+    return { type: "ROBBERY_RESPONSE", seat, response: { type: state.robberyWindow.canWin[seat] ? "WIN" : "PASS" } };
+  }
+  if (state.phase !== "AWAITING_DISCARD" || state.turnSeat !== seat) return null;
+  const self = getSelfActions(state);
+  if (self.canWin) return { type: "WIN", seat };
+  if (self.concealedKongs.length) return { type: "KONG", seat, tile: self.concealedKongs[0], mode: "concealed" };
+  if (self.addedKongs.length) return { type: "KONG", seat, tile: self.addedKongs[0], mode: "added" };
+  if (self.canOfferFei && style === "aggressive") return { type: "OFFER_FEI", seat };
+  const hand = state.players[seat].hand.filter((tile) => !self.forbiddenDiscards.includes(tile));
+  if (!hand.length) return null;
+  const counts = new Map<TileKind, number>();
+  for (const tile of hand) counts.set(tile, (counts.get(tile) ?? 0) + 1);
+  const ranked = [...hand].sort((a, b) => {
+    const ca = counts.get(a) ?? 0, cb = counts.get(b) ?? 0;
+    return ca - cb || String(a).localeCompare(String(b));
+  });
+  return { type: "DISCARD", seat, tile: ranked[0] };
+}
+
+export function SoloClient() {
+  const profile = useGameStore((s) => s.profile);
+  const reactions = useGameStore((s) => s.reactions);
+  const [seed, setSeed] = useState(1);
+  const [game, setGame] = useState<GameState>(() => createGame({ seed: "maju-ng-solo-1", dealerSeat: 0 }));
+  const [speed, setSpeed] = useState<"normal" | "fast" | "instant">("normal");
+  const [debug, setDebug] = useState(false);
+  const [message, setMessage] = useState("");
+  const [botStyles] = useState<[BotStyle, BotStyle]>(["careful", "aggressive"]);
+  const view = useMemo(() => toClientState(game, HUMAN), [game]);
+  const hand = useMemo(() => sortedHand(view, HUMAN), [view]);
+  const self = view.selfActions;
+  const canDiscard = view.phase === "AWAITING_DISCARD" && view.turnSeat === HUMAN && Boolean(self?.mustDiscard);
+  const delay = speed === "instant" ? 0 : speed === "fast" ? 140 : 650;
+
+  function dispatch(action: GameAction) {
+    const result = applyAction(game, action);
+    if (!result.ok) { setMessage(result.error); return; }
+    setMessage("");
+    setGame(result.state);
+  }
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let action: GameAction | null = null;
+    if (game.phase === "CLAIM_WINDOW") {
+      const seat = game.claimWindow?.eligibleSeats.find((s) => s !== HUMAN && !game.claimWindow?.responses[s]);
+      if (seat !== undefined) action = botAction(game, seat, botStyles[seat - 1]);
+    } else if (game.phase === "ROBBERY_WINDOW") {
+      const seat = game.robberyWindow?.eligibleSeats.find((s) => s !== HUMAN && !game.robberyWindow?.responses[s]);
+      if (seat !== undefined) action = botAction(game, seat, botStyles[seat - 1]);
+    } else if (game.phase === "AWAITING_DISCARD" && game.turnSeat !== HUMAN) {
+      action = botAction(game, game.turnSeat, botStyles[game.turnSeat - 1]);
+    }
+    if (action) {
+      timer = setTimeout(() => {
+        const result = applyAction(game, action!);
+        if (result.ok) setGame(result.state);
+        else setMessage("Bot action rejected: " + result.error);
+      }, delay);
+    }
+    return () => { if (timer) clearTimeout(timer); };
+  }, [game, delay, botStyles]);
+
+  function restart() {
+    const next = seed + 1;
+    setSeed(next);
+    setGame(createGame({ seed: `maju-ng-solo-${next}`, dealerSeat: 0 }));
+    setMessage("");
+  }
+
+  function nextHand() {
+    try { setGame(createNextHand(game)); setMessage(""); }
+    catch { restart(); }
+  }
+
+  const claim = view.claimOption;
+  return (
+    <div className="flex min-h-dvh flex-col bg-[#10221e] text-[#f4efe4]">
+      <TopBar />
+      <main className="mx-auto flex w-full max-w-5xl min-h-0 flex-1 flex-col px-2 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+          <div><h1 className="text-xl font-semibold">Solo test table</h1><p className="text-xs text-[#a9bbb2]">You · Bot 1 (careful) · Bot 2 (aggressive)</p></div>
+          <div className="flex items-center gap-2 text-xs">
+            <label htmlFor="bot-speed" className="text-[#b9c9c1]">Bot speed</label>
+            <select id="bot-speed" value={speed} onChange={(e) => setSpeed(e.target.value as typeof speed)} className="rounded-lg border border-[#46645a] bg-[#1b3932] px-2 py-1.5 text-[#f4efe4]"><option value="normal">Normal</option><option value="fast">Fast</option><option value="instant">Instant</option></select>
+            <button className="rounded-lg border border-[#46645a] px-3 py-1.5" onClick={restart}>Restart</button>
+          </div>
+        </div>
+        <div className="flex min-h-[260px] flex-1 flex-col">
+          <div className="px-3 pb-1 text-xs text-[#b9c9c1]">Hand {game.handNumber} · {game.phase.replaceAll("_", " ")} · Wall {view.wallRemaining} · Turn: {["You", "Bot 1", "Bot 2"][game.turnSeat]}</div>
+          <div className="relative min-h-[260px] flex-1">
+            <Table3D game={view} lobby={null} viewer={HUMAN} reactions={reactions} />
+            {debug ? <div className="absolute left-3 top-3 rounded-lg bg-black/70 p-2 text-xs">Bot 1: {game.players[1].hand.join(" ")}<br/>Bot 2: {game.players[2].hand.join(" ")}</div> : null}
+          </div>
+          {game.phase === "ROUND_COMPLETED" ? (
+            <div className="mx-2 my-2 rounded-xl border border-[#8a7650] bg-[#1b3932] p-4">
+              <h2 className="font-semibold">{game.result?.outcome === "WIN" ? `Winner: ${["You", "Bot 1", "Bot 2"][game.result.winnerSeat ?? 0]}` : "Draw"}</h2>
+              <p className="mt-1 text-sm text-[#c6d4ce]">Scores: You {game.matchScores[0]} · Bot 1 {game.matchScores[1]} · Bot 2 {game.matchScores[2]}</p>
+              <button className="btn btn-primary mt-3" onClick={nextHand} disabled={game.matchComplete}>Next hand</button>
+              {game.matchComplete ? <button className="btn btn-secondary ml-2 mt-3" onClick={restart}>New match</button> : null}
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-center gap-2 border-t border-[#29463e] bg-[#12201d] px-3 py-2">
+                {self?.canWin ? <button className="btn btn-dark btn-sm" onClick={() => dispatch({ type: "WIN", seat: HUMAN })}>Win</button> : null}
+                {self?.canOfferFei ? <button className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "OFFER_FEI", seat: HUMAN })}>Offer Fei</button> : null}
+                {self?.concealedKongs.map((tile) => <button key={tile} className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "KONG", seat: HUMAN, tile, mode: "concealed" })}>Kong {tile}</button>)}
+                {self?.addedKongs.map((tile) => <button key={tile} className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "KONG", seat: HUMAN, tile, mode: "added" })}>Add Kong {tile}</button>)}
+                {claim ? <>
+                  {claim.canWin ? <button className="btn btn-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "WIN" } })}>Win</button> : null}
+                  {claim.kong ? <button className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "KONG" } })}>Kong</button> : null}
+                  {claim.pong.map((p) => <button key={p.feiSlots} className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "PONG", feiSlots: p.feiSlots } })}>Pong{p.feiSlots ? ` · ${p.feiSlots} Fei` : ""}</button>)}
+                  {claim.chow.map((c) => <button key={`${c.sequenceStart}-${c.feiSlots}`} className="btn btn-outline-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "CHOW", sequenceStart: c.sequenceStart, feiSlots: c.feiSlots, representKind: c.representKind } })}>Chow {c.sequenceStart}</button>)}
+                  <button className="btn btn-ghost-dark btn-sm" onClick={() => dispatch({ type: "CLAIM_RESPONSE", seat: HUMAN, response: { type: "PASS" } })}>Pass</button>
+                </> : null}
+                {view.robberyCanWin !== undefined ? <><button className="btn btn-dark btn-sm" onClick={() => dispatch({ type: "ROBBERY_RESPONSE", seat: HUMAN, response: { type: "WIN" } })} disabled={!view.robberyCanWin}>Rob Kong</button><button className="btn btn-ghost-dark btn-sm" onClick={() => dispatch({ type: "ROBBERY_RESPONSE", seat: HUMAN, response: { type: "PASS" } })}>Pass</button></> : null}
+              </div>
+              <HandStrip tiles={hand} canDiscard={canDiscard} forbidden={self?.forbiddenDiscards ?? []} onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })} />
+            </>
+          )}
+          {message ? <p role="status" className="px-3 py-1 text-center text-sm text-[#f0ad9e]">{message}</p> : null}
+        </div>
+        <div className="flex justify-end px-3 pt-1"><label className="flex items-center gap-2 text-xs text-[#a9bbb2]"><input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} /> Reveal bot hands (debug)</label></div>
+      </main>
+    </div>
+  );
+}
