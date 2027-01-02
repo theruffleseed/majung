@@ -74,13 +74,21 @@ function TableTile({
   );
 }
 
+/**
+ * The viewer-relative seat frame puts the local player at +Z. Keep the camera
+ * on that same axis so every player gets the same seated point of view.
+ */
 function CameraSetup() {
   const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
   useEffect(() => {
-    camera.position.set(0, 6.9, 8.9);
-    camera.lookAt(0, 0.55, 0.2);
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    const portrait = size.width < size.height;
+    camera.position.set(0, portrait ? 8.6 : 7.3, portrait ? 11.2 : 9.8);
+    camera.fov = portrait ? 56 : 43;
+    camera.lookAt(0, 0.48, 0);
     camera.updateProjectionMatrix();
-  }, [camera]);
+  }, [camera, size.width, size.height]);
   return null;
 }
 
@@ -296,8 +304,8 @@ function Scene({
         const member = lobby?.seats?.[seat] ?? null;
         const isViewer = seat === viewer;
         const avatar: AvatarConfig = member?.avatar ?? (isViewer ? profile.avatar : { ...profile.avatar });
-        const [x, z] = localToWorld(frame, 3.72, isViewer ? 1.35 : 0);
-        const rotationY = isViewer ? -0.72 : frame.angle + Math.PI;
+        const [x, z] = localToWorld(frame, 3.72, 0);
+        // Every avatar faces inward toward the table, including the viewer.
         const connected = member?.connected ?? true;
 
         let clip: AvatarClipId = "idle";
@@ -313,7 +321,7 @@ function Scene({
 
         return (
           <group key={seat}>
-            <group position={[x, 0, z]} rotation={[0, rotationY, 0]} visible={connected}>
+            <group position={[x, 0, z]} rotation={[0, frame.angle + Math.PI, 0]} visible={connected}>
               <Avatar3D
                 avatar={avatar}
                 clip={clip}
@@ -356,7 +364,7 @@ export default function Table3D({ game, lobby, viewer, reactions }: Table3DProps
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.05,
         }}
-        camera={{ position: [0, 6.9, 8.9], fov: 40, near: 0.1, far: 60 }}
+        camera={{ position: [0, 7.3, 9.8], fov: 43, near: 0.1, far: 60 }}
         style={{ touchAction: "none" }}
       >
         <Scene game={game} lobby={lobby} viewer={viewer} reactions={reactions} />
