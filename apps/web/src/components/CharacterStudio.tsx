@@ -717,12 +717,58 @@ export function CharacterStudio({ initial, onSave, onCancel, embedded = false }:
 
             {category === "clothing" || category === "swimwear" || category === "underwear" ? (
               <>
+                {category === "underwear" ? (
+                  <StudioDetails title="Underwear outfit">
+                    <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Underwear style">
+                      {[
+                        { label: "Bra & panties", top: "bra", bottom: "panties" },
+                        { label: "Bralette & boyshorts", top: "bralette", bottom: "boyshorts" },
+                        { label: "Camisole & briefs", top: "camisole", bottom: "briefs" },
+                        { label: "Vest & briefs", top: "vest", bottom: "briefs" },
+                      ].map((entry) => {
+                        const active = outfit.category === "underwear" && outfit.top === entry.top && outfit.bottom === entry.bottom;
+                        return (
+                          <button
+                            key={entry.label}
+                            type="button"
+                            className="chip !min-h-10"
+                            aria-pressed={active}
+                            onClick={() => updateOutfit({ category: "underwear", top: entry.top, bottom: entry.bottom })}
+                          >
+                            {entry.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm !min-h-9 mt-2"
+                      aria-pressed={outfit.category !== "underwear"}
+                      onClick={() =>
+                        updateOutfit({
+                          category: "everyday",
+                          top: model.id === "Male_Adult_08" ? "shirt" : "tee",
+                          bottom: model.id === "Male_Adult_08" ? "trousers" : "jeans",
+                        })
+                      }
+                    >
+                      Cover up with fitted outfit
+                    </button>
+                    <p className="mt-2 text-xs leading-relaxed text-muted">
+                      Bra and panties are drawn as fitted fabric layers over the body texture and follow body proportion changes and
+                      animation together with the body. All characters are adults.
+                    </p>
+                  </StudioDetails>
+                ) : null}
                 <StudioDetails title="Fitted base outfit">
                   <p className="rounded-lg bg-paper px-3 py-2 text-xs leading-relaxed text-muted">
-                    {model.id === "Male_Adult_08" ? "Original fitted shirt and trousers" : "Original fitted T-shirt and jeans"}.
-                    The garment is part of the original high-quality skinned Rocketbox body mesh, so it follows body proportions and
-                    animation with no clipping, detached straps or penetration. Modular garment meshes are paused while replacement assets
-                    are produced; fabric colours below recolour the fitted garment maps while preserving weave, stitching and crease detail.
+                    {category === "underwear"
+                      ? "Underwear outfit: fitted bra/vest and panties/briefs layered over the adult character's body texture."
+                      : `${model.id === "Male_Adult_08" ? "Original fitted shirt and trousers" : "Original fitted T-shirt and jeans"}.`}
+                    {" "}The base outfit is part of the original high-quality skinned Rocketbox body mesh, so it follows body proportions and
+                    animation with no clipping, detached straps or penetration. Optional underwear uses the fitted body texture layer
+                    (bra and panties by default) and follows the same body deformation. Fabric colours below recolour the selected garment maps
+                    while preserving weave, stitching and crease detail.
                   </p>
                 </StudioDetails>
                 <StudioDetails title="Fabric colours">

@@ -363,10 +363,10 @@ export const OUTFIT_TOPS: OutfitOption[] = [
   { id: "bikini_top", label: "Bikini top", category: "swimwear", supports: "female" },
   { id: "one_piece", label: "One-piece swimsuit", category: "swimwear", supports: "female", complete: true },
   { id: "swim_top", label: "Swim shirt", category: "swimwear", supports: "male" },
-  { id: "bra", label: "Bra", category: "underwear", supports: "female" },
-  { id: "bralette", label: "Bralette", category: "underwear", supports: "female" },
-  { id: "camisole", label: "Camisole", category: "underwear", supports: "female" },
-  { id: "vest", label: "Vest", category: "underwear", supports: "male" },
+  { id: "bra", label: "Bra", category: "underwear" },
+  { id: "bralette", label: "Bralette", category: "underwear" },
+  { id: "camisole", label: "Camisole", category: "underwear" },
+  { id: "vest", label: "Vest", category: "underwear" },
 ];
 
 export const OUTFIT_BOTTOMS: OutfitOption[] = [
@@ -381,8 +381,8 @@ export const OUTFIT_BOTTOMS: OutfitOption[] = [
   { id: "swim_shorts", label: "Swim shorts", category: "swimwear", supports: "male" },
   { id: "briefs", label: "Briefs", category: "underwear" },
   { id: "boxers", label: "Boxers", category: "underwear" },
-  { id: "panties", label: "Panties", category: "underwear", supports: "female" },
-  { id: "boyshorts", label: "Boyshorts", category: "underwear", supports: "female" },
+  { id: "panties", label: "Panties", category: "underwear" },
+  { id: "boyshorts", label: "Boyshorts", category: "underwear" },
 ];
 
 export const OUTFIT_COLOR_PRESETS: Array<{

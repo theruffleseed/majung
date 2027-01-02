@@ -236,3 +236,8 @@ Catalogues live in `@maju-ng/avatar-system`: 2 models (`Female_Adult_08`/Mira, `
 ### Asset capability limitations
 
 The shipped GLBs contain no permanent facial-shape morph targets, no modular rigged hair meshes and no separate cloth meshes. The studio therefore exposes eye colour, lip makeup and hair colour/highlights, while facial-shape, hairstyle-geometry and separate-garment controls are documented as requiring new assets rather than shown as non-functional sliders. Garments are painted on the continuous skinned body surface, which conforms to body sliders and animations without mesh clipping.
+
+
+### Underwear outfit layer (Studio)
+
+Selecting the Underwear category (for example **Bra & panties**, Bralette & boyshorts, Camisole & briefs, or Vest & briefs) converts the original Rocketbox body texture's baked shirt/trouser regions to smooth skin and paints a fitted undergarment layer from the same body rest-pose surface (resolved in model space and stored in the synced `outfit` config). It uses the customisable top/bottom/accent colour swatches, follows body-proportion deformation and animations, and is visible to all clients in multiplayer. All shipped characters are adults and the layer remains non-explicit.

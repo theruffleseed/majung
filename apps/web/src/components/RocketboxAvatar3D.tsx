@@ -30,8 +30,10 @@ import {
 } from "@/lib/avatarAnimations";
 import {
   buildOriginalLookTextures,
+  captureOriginalGarmentSurface,
   loadOriginalMaskSet,
   type GeneratedOriginalLook,
+  type OriginalGarmentSurface,
   type OriginalLookSources,
   type OriginalMaskSet,
   type OriginalModelKind,
@@ -443,9 +445,13 @@ interface OriginalLookResources {
   headMesh: THREE.SkinnedMesh | null;
   opacityMesh: THREE.SkinnedMesh | null;
   body: { material: THREE.MeshStandardMaterial; map: THREE.Texture | null; image: CanvasImageSource };
+  bodyNormalMap: THREE.Texture | null;
+  bodyRoughnessMap: THREE.Texture | null;
+  bodyRoughness: number;
   head: { material: THREE.MeshStandardMaterial; map: THREE.Texture | null; image: CanvasImageSource } | null;
   opacity: { material: THREE.MeshStandardMaterial; map: THREE.Texture | null; image: CanvasImageSource } | null;
   masks: OriginalMaskSet | null;
+  garmentSurface: OriginalGarmentSurface | null;
   bodyDeform: CharacterMeshDeform | null;
   extraDeforms: CharacterMeshDeform[];
 }
@@ -568,6 +574,7 @@ export function RocketboxAvatar3D({
         const bodyMap = materialMapImage(bodyMesh);
         const headMap = materialMapImage(headMesh);
         const opacityMap = materialMapImage(opacityMesh);
+        const garmentSurface = captureOriginalGarmentSurface(next, bodyMesh);
         if (!bodyMap) throw new Error("Avatar body map unavailable");
         const bodyDeform = createCharacterMeshDeform(next, bodyMesh, "body");
         const headDeform = headMesh ? createCharacterMeshDeform(next, headMesh, "head") : null;
@@ -591,15 +598,21 @@ export function RocketboxAvatar3D({
           next.dispose();
           return;
         }
+        bodyMap.material.userData.__origNormalMap = bodyMap.material.normalMap ?? null;
+        bodyMap.material.userData.__origRoughnessMap = bodyMap.material.roughnessMap ?? null;
         const resources: OriginalLookResources = {
           kind: modelKind,
           bodyMesh,
           headMesh,
           opacityMesh,
           body: bodyMap,
+          bodyNormalMap: bodyMap.material.normalMap ?? null,
+          bodyRoughnessMap: bodyMap.material.roughnessMap ?? null,
+          bodyRoughness: bodyMap.material.roughness,
           head: headMap,
           opacity: opacityMap,
           masks,
+          garmentSurface,
           bodyDeform,
           extraDeforms,
         };
@@ -615,6 +628,8 @@ export function RocketboxAvatar3D({
           chestDeformRef.current = null;
           // Restore the original maps before the avatar disposes its resources.
           if (bodyMap.material.map !== bodyMap.map) bodyMap.material.map = bodyMap.map;
+          bodyMap.material.normalMap = bodyMap.material.userData.__origNormalMap ?? bodyMap.material.normalMap;
+          bodyMap.material.roughnessMap = bodyMap.material.userData.__origRoughnessMap ?? bodyMap.material.roughnessMap;
           if (headMap && headMap.material.map !== headMap.map) headMap.material.map = headMap.map;
           if (opacityMap && opacityMap.material.map !== opacityMap.map) opacityMap.material.map = opacityMap.map;
           bodyMap.material.needsUpdate = true;
@@ -732,11 +747,22 @@ export function RocketboxAvatar3D({
       headImage: resources.head?.image ?? resources.body.image,
       opacityImage: resources.opacity?.image ?? resources.head?.image ?? resources.body.image,
     };
-    const generated = buildOriginalLookTextures(resources.kind, sources, config, resources.masks, paintSize);
+    const generated = buildOriginalLookTextures(
+      resources.kind,
+      sources,
+      config,
+      resources.masks,
+      resources.garmentSurface,
+      paintSize,
+    );
     if (!generated) return;
     generatedLookRef.current?.dispose();
     generatedLookRef.current = generated;
     resources.body.material.map = generated.body;
+    const underwearLook = normalizeAvatarConfig(config).outfit?.category === "underwear";
+    resources.body.material.normalMap = underwearLook ? null : resources.bodyNormalMap;
+    resources.body.material.roughnessMap = underwearLook ? null : resources.bodyRoughnessMap;
+    resources.body.material.roughness = underwearLook ? 0.72 : resources.bodyRoughness;
     resources.body.material.needsUpdate = true;
     if (resources.head) {
       resources.head.material.map = generated.head;

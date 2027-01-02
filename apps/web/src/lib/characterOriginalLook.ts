@@ -1,8 +1,11 @@
 import * as THREE from "three";
 import type { AvatarConfig } from "@maju-ng/shared-types";
+import type { Avatar as RocketboxAvatar } from "rocketbox-threejs";
 import {
+  ACCENT_COLORS,
   BOTTOM_COLORS,
   EYE_COLORS,
+  SECONDARY_COLORS,
   HAIR_COLORS,
   HAIR_HIGHLIGHTS,
   LIP_COLORS,
@@ -11,7 +14,7 @@ import {
   effectiveSkinRgb,
   normalizeAvatarConfig,
 } from "@maju-ng/avatar-system";
-import { hexToRgb, type Rgb } from "./outfits";
+import { characterGarmentAt, hexToRgb, type CharacterGarmentLook, type OutfitMetrics, type Rgb } from "./outfits";
 
 export type OriginalModelKind = "f008" | "m014";
 
@@ -20,6 +23,90 @@ export interface OriginalMaskSet {
   head: Uint8ClampedArray;
   width: number;
   height: number;
+}
+
+export interface OriginalGarmentSurface {
+  rest: Float32Array;
+  uvs: Float32Array;
+  indices: Uint32Array;
+  metrics: OutfitMetrics;
+}
+
+export function captureOriginalGarmentSurface(
+  avatar: RocketboxAvatar,
+  mesh: THREE.SkinnedMesh,
+): OriginalGarmentSurface | null {
+  const geometry = mesh.geometry as THREE.BufferGeometry;
+  const pos = geometry.getAttribute("position");
+  const uvAttr = geometry.getAttribute("uv");
+  if (!pos || !uvAttr || pos.count < 100) return null;
+  avatar.scene.updateMatrixWorld(true);
+  mesh.skeleton?.update();
+  const count = pos.count;
+  const rest = new Float32Array(count * 3);
+  const uvs = new Float32Array(count * 2);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    mesh.getVertexPosition(i, v);
+    rest[i * 3] = v.x;
+    rest[i * 3 + 1] = v.y;
+    rest[i * 3 + 2] = v.z;
+    uvs[i * 2] = uvAttr.getX(i);
+    uvs[i * 2 + 1] = uvAttr.getY(i);
+  }
+  const indexAttr = geometry.getIndex();
+  const indices = new Uint32Array(indexAttr ? indexAttr.count : count);
+  if (indexAttr) for (let i = 0; i < indexAttr.count; i++) indices[i] = indexAttr.getX(i);
+  else for (let i = 0; i < count; i++) indices[i] = i;
+
+  const bone = (name: string): { x: number; y: number; z: number } | null => {
+    const found = avatar.getBone(name);
+    if (!found) return null;
+    const p = new THREE.Vector3();
+    found.getWorldPosition(p);
+    avatar.scene.worldToLocal(p);
+    return { x: p.x, y: p.y, z: p.z };
+  };
+  const pelvis = bone("Bip01 Pelvis");
+  const spine1 = bone("Bip01 Spine1");
+  const spine2 = bone("Bip01 Spine2");
+  const neck = bone("Bip01 Neck");
+  const upperL = bone("Bip01 L UpperArm");
+  const calf = bone("Bip01 L Calf");
+  const foot = bone("Bip01 L Foot");
+  const armSpan = upperL ? Math.abs(upperL.x) : 0.18;
+  const hipY = pelvis?.y ?? 0.92;
+  const waistY = spine1?.y ?? 1.16;
+  const chestY = spine1 && spine2 ? (spine1.y + spine2.y) / 2 + 0.02 : 1.25;
+  const shoulderY = upperL?.y ?? 1.38;
+  const neckY = neck?.y ?? 1.45;
+  const kneeY = calf?.y ?? 0.5;
+  const ankleY = foot?.y ?? 0.1;
+  const bandHalf = (y0: number, y1: number, maxX: number): number => {
+    let best = 0;
+    for (let i = 0; i < count; i++) {
+      const y = rest[i * 3 + 1]!;
+      const x = Math.abs(rest[i * 3]!);
+      const z = rest[i * 3 + 2]!;
+      if (y >= y0 && y <= y1 && x < maxX && Math.abs(z) < 0.35 && x > best) best = x;
+    }
+    return best || armSpan;
+  };
+  const metrics: OutfitMetrics = {
+    armSpan,
+    hipY,
+    waistY,
+    chestY,
+    shoulderY,
+    neckY,
+    kneeY,
+    ankleY,
+    chestX: Math.max(0.055, armSpan * 0.43),
+    hipHalf: bandHalf(hipY - 0.1, hipY + 0.04, armSpan * 1.4),
+    waistHalf: bandHalf(waistY - 0.04, waistY + 0.04, armSpan * 1.4),
+    chestHalf: bandHalf(chestY - 0.06, chestY + 0.06, armSpan * 1.3),
+  };
+  return { rest, uvs, indices, metrics };
 }
 
 const MASK_BASE = "/avatars/rocketbox/outfit";
@@ -169,6 +256,7 @@ export function buildOriginalLookTextures(
   sources: OriginalLookSources,
   rawConfig: AvatarConfig,
   masks: OriginalMaskSet | null,
+  garmentSurface: OriginalGarmentSurface | null = null,
   size = 1024,
 ): GeneratedOriginalLook | null {
   if (!masks) return null;
@@ -189,6 +277,9 @@ export function buildOriginalLookTextures(
   const highlightRgb = hair.highlights === "none" ? null : hexToRgb(colorHex(HAIR_HIGHLIGHTS, hair.highlights));
   const eyeRgb = hexToRgb(colorHex(EYE_COLORS, appearance.eyeColor));
   const lipRgb = appearance.lipColor === "natural" ? null : hexToRgb(colorHex(LIP_COLORS, appearance.lipColor));
+  const accentRgb = hexToRgb(colorHex(ACCENT_COLORS, outfit.accentColor));
+  const secondaryRgb = hexToRgb(colorHex(SECONDARY_COLORS, outfit.secondaryColor));
+  const underwearMode = outfit.category === "underwear";
 
   // Body: skin, top garment, bottom garment.
   bodyCanvas.context.drawImage(sources.bodyImage, 0, 0, size, size);
@@ -212,43 +303,129 @@ export function buildOriginalLookTextures(
       const skinW = bodyMask[mi]! / 255;
       const topW = bodyMask[mi + 1]! / 255;
       const bottomW = bodyMask[mi + 2]! / 255;
-      if (skinW <= 0 && topW <= 0 && bottomW <= 0) continue;
+      const nx = x / size;
+      const ny = y / size;
+      const isFootwear =
+        kind === "f008"
+          ? (nx > 0.15 && nx < 0.33 && ny > 0.04 && ny < 0.32) || (nx > 0.67 && nx < 0.85 && ny > 0.04 && ny < 0.32)
+          : ny > 0.66 && ((nx > 0.19 && nx < 0.37) || (nx > 0.63 && nx < 0.82));
+      const isWatch = kind === "f008" && nx > 0.88 && nx < 0.98 && ny > 0.27 && ny < 0.52;
+      const underwearCoverage = underwearMode && !isFootwear && !isWatch;
+      if (!underwearCoverage && skinW <= 0 && topW <= 0 && bottomW <= 0) continue;
 
       let nr = r;
       let ng = g;
       let nb = b;
-      if (skinW > 0) {
-        const rr = clamp(r / base.bodySkin[0], 0.35, 1.75);
-        const gr = clamp(g / base.bodySkin[1], 0.35, 1.75);
-        const br = clamp(b / base.bodySkin[2], 0.35, 1.75);
-        const tr = clamp(skinRgb[0] * rr, 0, 255);
-        const tg = clamp(skinRgb[1] * gr, 0, 255);
-        const tb = clamp(skinRgb[2] * br, 0, 255);
-        nr = nr * (1 - skinW) + tr * skinW;
-        ng = ng * (1 - skinW) + tg * skinW;
-        nb = nb * (1 - skinW) + tb * skinW;
-      }
-      if (topW > 0) {
-        const ratio = clamp(luminance(r, g, b) / Math.max(0.001, topLum), 0.28, 1.65);
-        const tr = clamp(topRgb[0] * ratio * 1.12, 0, 255);
-        const tg = clamp(topRgb[1] * ratio * 1.12, 0, 255);
-        const tb = clamp(topRgb[2] * ratio * 1.12, 0, 255);
-        nr = nr * (1 - topW) + tr * topW;
-        ng = ng * (1 - topW) + tg * topW;
-        nb = nb * (1 - topW) + tb * topW;
-      }
-      if (bottomW > 0) {
-        const ratio = clamp(luminance(r, g, b) / Math.max(0.001, bottomLum), 0.4, 1.9);
-        const tr = clamp(bottomRgb[0] * ratio, 0, 255);
-        const tg = clamp(bottomRgb[1] * ratio, 0, 255);
-        const tb = clamp(bottomRgb[2] * ratio, 0, 255);
-        nr = nr * (1 - bottomW) + tr * bottomW;
-        ng = ng * (1 - bottomW) + tg * bottomW;
-        nb = nb * (1 - bottomW) + tb * bottomW;
+      if (underwearCoverage) {
+        // Flat neutral base skin; 3D lighting/normals provide body shading and
+        // avoids transferring baked jeans seams/washes onto bare skin.
+        nr = skinRgb[0];
+        ng = skinRgb[1];
+        nb = skinRgb[2];
+      } else {
+        if (skinW > 0) {
+          const rr = clamp(r / base.bodySkin[0], 0.35, 1.75);
+          const gr = clamp(g / base.bodySkin[1], 0.35, 1.75);
+          const br = clamp(b / base.bodySkin[2], 0.35, 1.75);
+          const tr = clamp(skinRgb[0] * rr, 0, 255);
+          const tg = clamp(skinRgb[1] * gr, 0, 255);
+          const tb = clamp(skinRgb[2] * br, 0, 255);
+          nr = nr * (1 - skinW) + tr * skinW;
+          ng = ng * (1 - skinW) + tg * skinW;
+          nb = nb * (1 - skinW) + tb * skinW;
+        }
+        if (topW > 0) {
+          const ratio = clamp(luminance(r, g, b) / Math.max(0.001, topLum), 0.28, 1.65);
+          const tr = clamp(topRgb[0] * ratio * 1.12, 0, 255);
+          const tg = clamp(topRgb[1] * ratio * 1.12, 0, 255);
+          const tb = clamp(topRgb[2] * ratio * 1.12, 0, 255);
+          nr = nr * (1 - topW) + tr * topW;
+          ng = ng * (1 - topW) + tg * topW;
+          nb = nb * (1 - topW) + tb * topW;
+        }
+        if (bottomW > 0) {
+          const ratio = clamp(luminance(r, g, b) / Math.max(0.001, bottomLum), 0.4, 1.9);
+          const tr = clamp(bottomRgb[0] * ratio, 0, 255);
+          const tg = clamp(bottomRgb[1] * ratio, 0, 255);
+          const tb = clamp(bottomRgb[2] * ratio, 0, 255);
+          nr = nr * (1 - bottomW) + tr * bottomW;
+          ng = ng * (1 - bottomW) + tg * bottomW;
+          nb = nb * (1 - bottomW) + tb * bottomW;
+        }
       }
       bodyData[i] = nr;
       bodyData[i + 1] = ng;
       bodyData[i + 2] = nb;
+    }
+  }
+  if (underwearMode && garmentSurface) {
+    const look: CharacterGarmentLook = {
+      category: "underwear",
+      top: outfit.top,
+      bottom: outfit.bottom,
+      topColor: topRgb,
+      bottomColor: bottomRgb,
+      accentColor: accentRgb,
+      secondaryColor: secondaryRgb,
+    };
+    const { rest, uvs, indices, metrics } = garmentSurface;
+    const garmentData = new Uint8ClampedArray(size * size * 4);
+    const garmentCovered = new Uint8Array(size * size);
+    for (let t = 0; t < indices.length; t += 3) {
+      const i1 = indices[t]!;
+      const i2 = indices[t + 1]!;
+      const i3 = indices[t + 2]!;
+      const x1 = rest[i1 * 3]!;
+      const y1 = rest[i1 * 3 + 1]!;
+      const z1 = rest[i1 * 3 + 2]!;
+      const x2 = rest[i2 * 3]!;
+      const y2 = rest[i2 * 3 + 1]!;
+      const z2 = rest[i2 * 3 + 2]!;
+      const x3 = rest[i3 * 3]!;
+      const y3 = rest[i3 * 3 + 1]!;
+      const z3 = rest[i3 * 3 + 2]!;
+      const px1 = uvs[i1 * 2]! * size;
+      const py1 = uvs[i1 * 2 + 1]! * size;
+      const px2 = uvs[i2 * 2]! * size;
+      const py2 = uvs[i2 * 2 + 1]! * size;
+      const px3 = uvs[i3 * 2]! * size;
+      const py3 = uvs[i3 * 2 + 1]! * size;
+      const denom = (py2 - py3) * (px1 - px3) + (px3 - px2) * (py1 - py3);
+      if (Math.abs(denom) < 1e-8) continue;
+      const inv = 1 / denom;
+      const minX = Math.max(0, Math.floor(Math.min(px1, px2, px3) - 2));
+      const maxX = Math.min(size - 1, Math.ceil(Math.max(px1, px2, px3) + 2));
+      const minY = Math.max(0, Math.floor(Math.min(py1, py2, py3) - 2));
+      const maxY = Math.min(size - 1, Math.ceil(Math.max(py1, py2, py3) + 2));
+      for (let py = minY; py <= maxY; py++) {
+        const fy = py + 0.5;
+        for (let px = minX; px <= maxX; px++) {
+          const fx = px + 0.5;
+          const a = ((py2 - py3) * (fx - px3) + (px3 - px2) * (fy - py3)) * inv;
+          const b = ((py3 - py1) * (fx - px3) + (px1 - px3) * (fy - py3)) * inv;
+          const c = 1 - a - b;
+          if (a < -0.003 || b < -0.003 || c < -0.003) continue;
+          const x = a * x1 + b * x2 + c * x3;
+          const y = a * y1 + b * y2 + c * y3;
+          const z = a * z1 + b * z2 + c * z3;
+          const color = characterGarmentAt(x, y, z, metrics, look, kind === "m014");
+          if (!color) continue;
+          const idx = py * size + px;
+          const o = idx * 4;
+          garmentCovered[idx] = 1;
+          garmentData[o] = color[0];
+          garmentData[o + 1] = color[1];
+          garmentData[o + 2] = color[2];
+          garmentData[o + 3] = 255;
+        }
+      }
+    }
+    for (let i = 0; i < garmentCovered.length; i++) {
+      if (!garmentCovered[i]) continue;
+      const o = i * 4;
+      bodyImage.data[o] = garmentData[o]!;
+      bodyImage.data[o + 1] = garmentData[o + 1]!;
+      bodyImage.data[o + 2] = garmentData[o + 2]!;
     }
   }
   bodyCanvas.context.putImageData(bodyImage, 0, 0);

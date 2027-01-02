@@ -273,6 +273,17 @@ describe("Phase 9 character config", () => {
     assert.notEqual(male.outfit?.bottom, "skirt");
     assert.ok(outfitOptionsForModel("everyday", "Male_Adult_08", "top").every((option) => option.supports !== "female"));
     assert.ok(outfitOptionsForModel("swimwear", "Female_Adult_08", "top").some((option) => option.id === "one_piece"));
+
+    for (const model of ["Female_Adult_08", "Male_Adult_08"]) {
+      const underwear = normalizeAvatarConfig({
+        ...DEFAULT_AVATAR,
+        model,
+        outfit: { ...DEFAULT_AVATAR.outfit!, category: "underwear", top: "bra", bottom: "panties" },
+      });
+      assert.equal(underwear.outfit?.category, "underwear", model);
+      assert.equal(underwear.outfit?.top, "bra", model);
+      assert.equal(underwear.outfit?.bottom, "panties", model);
+    }
   });
 
   it("provides starting presets for each model and deterministic randomisation", () => {
