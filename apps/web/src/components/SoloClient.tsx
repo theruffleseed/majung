@@ -118,8 +118,10 @@ export function SoloClient() {
         </div>
         <div className="flex min-h-[260px] flex-1 flex-col">
           <div className="px-3 pb-1 text-xs text-[#b9c9c1]">Hand {game.handNumber} · {game.phase.replaceAll("_", " ")} · Wall {view.wallRemaining} · Turn: {["You", "Bot 1", "Bot 2"][game.turnSeat]}</div>
-          <div className="relative min-h-[260px] flex-1">
-            <Table3D game={view} lobby={null} viewer={HUMAN} reactions={reactions} />
+          <div className="relative min-h-[280px] flex-1">
+            <div className="absolute inset-0">
+              <Table3D game={view} lobby={null} viewer={HUMAN} reactions={reactions} />
+            </div>
             {debug ? <div className="absolute left-3 top-3 rounded-lg bg-black/70 p-2 text-xs">Bot 1: {game.players[1].hand.join(" ")}<br/>Bot 2: {game.players[2].hand.join(" ")}</div> : null}
           </div>
           {game.phase === "ROUND_COMPLETED" ? (
