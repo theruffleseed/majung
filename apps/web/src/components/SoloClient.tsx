@@ -49,7 +49,6 @@ function botAction(state: GameState, seat: Seat, style: BotStyle): GameAction | 
 }
 
 export function SoloClient() {
-  const profile = useGameStore((s) => s.profile);
   const reactions = useGameStore((s) => s.reactions);
   const [seed, setSeed] = useState(1);
   const [game, setGame] = useState<GameState>(() => createGame({ seed: "maju-ng-solo-1", dealerSeat: 0 }));
