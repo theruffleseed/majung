@@ -297,13 +297,13 @@ function Scene({
         );
       })}
 
-      {/* Avatars */}
-      {seats.map((seat) => {
+      {/* Opponent avatars. The viewer is the camera in the seat perspective,
+          so drawing their own avatar would block their own cards and discard pile. */}
+      {seats.filter((seat) => seat !== viewer).map((seat) => {
         const rel = relativeSeat(viewer, seat);
         const frame = seatFrame(rel);
         const member = lobby?.seats?.[seat] ?? null;
-        const isViewer = seat === viewer;
-        const avatar: AvatarConfig = member?.avatar ?? (isViewer ? profile.avatar : { ...profile.avatar });
+        const avatar: AvatarConfig = member?.avatar ?? { ...profile.avatar };
         const [x, z] = localToWorld(frame, 3.72, 0);
         // Every avatar faces inward toward the table, including the viewer.
         const connected = member?.connected ?? true;
@@ -325,14 +325,13 @@ function Scene({
               <Avatar3D
                 avatar={avatar}
                 clip={clip}
-                physics={isViewer ? physics : undefined}
+                physics={undefined}
                 reducedMotion={reducedMotion}
                 seed={seat * 1.7}
                 detail={settings.quality}
               />
             </group>
-            {(game.phase === "AWAITING_DISCARD" && game.turnSeat === seat && !isViewer) ||
-            winnerSeat === seat ? (
+            {(game.phase === "AWAITING_DISCARD" && game.turnSeat === seat) || winnerSeat === seat ? (
               <TurnRing
                 position={[x, z]}
                 color={winnerSeat === seat ? "#e6c85a" : "#c9a227"}

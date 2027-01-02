@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { createGame, createNextHand, applyAction, getSelfActions, toClientState, type GameAction, type GameState, type Seat, type TileKind } from "@maju-ng/mahjong-engine";
+import { createGame, createNextHand, applyAction, getSelfActions, sortTiles, toClientState, type GameAction, type GameState, type Seat, type TileKind } from "@maju-ng/mahjong-engine";
+import { TileFace } from "@maju-ng/ui";
 import { HandStrip } from "@/components/HandStrip";
 import { TopBar } from "@/components/TopBar";
 import { sortedHand } from "@/lib/gameText";
@@ -11,6 +12,95 @@ import { useGameStore } from "@/lib/store";
 const Table3D = dynamic(() => import("@/components/Table3D"), { ssr: false, loading: () => <div className="flex h-full items-center justify-center text-sm text-[#c6d4ce]">Loading 3D table…</div> });
 const HUMAN: Seat = 0;
 type BotStyle = "careful" | "aggressive";
+const BOT_STYLES: readonly [BotStyle, BotStyle] = ["careful", "aggressive"];
+
+function meldLabel(type: string): string {
+  return type === "CHOW" ? "Chow" : type === "PONG" ? "Pong" : type === "KONG" ? "Kong" : type;
+}
+
+function MiniTiles({ tiles, height = 18 }: { tiles: TileKind[]; height?: number }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-[2px] align-middle">
+      {tiles.map((tile, index) => (
+        <TileFace key={`${tile}-${index}`} tile={tile} height={height} />
+      ))}
+    </span>
+  );
+}
+
+function BotPanel({
+  seat,
+  player,
+  style,
+  active,
+  showHand,
+}: {
+  seat: Seat;
+  player: GameState["players"][number];
+  style: BotStyle;
+  active: boolean;
+  showHand: boolean;
+}) {
+  const hand = sortTiles(player.hand);
+  const offered = player.offeredFei ?? [];
+  const bonuses = player.bonuses ?? [];
+  const melds = player.melds ?? [];
+  const discards = player.discards ?? [];
+  return (
+    <section
+      aria-label={`Bot ${seat} status`}
+      className={`min-w-0 rounded-xl border p-1.5 text-[10px] leading-tight ${
+        active ? "border-[#c9a227] bg-[#1b3932]" : "border-[#29463e] bg-[#12201d]"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[11px] font-semibold text-[#f4efe4]">
+          Bot {seat} <span className="font-normal text-[#9fb2aa]">({style})</span>
+        </h2>
+        <span className={active ? "font-semibold text-[#e6c85a]" : "text-[#9fb2aa]"}>
+          {active ? "Acting…" : `${hand.length} tiles`}
+        </span>
+      </div>
+      <div className="mt-1 flex items-start gap-1.5">
+        <span className="w-8 flex-none pt-1 text-[9px] uppercase tracking-wide text-[#7f9a92]">Hand</span>
+        {showHand ? (
+          <div className="min-w-0"><MiniTiles tiles={hand} height={20} /></div>
+        ) : (
+          <span className="pt-0.5 text-[#9fb2aa]">{hand.length} concealed</span>
+        )}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[#b9c9c1]">
+        <span className="inline-flex items-center gap-1">
+          <span className="text-[#7f9a92]">Offered</span>
+          {offered.length ? <MiniTiles tiles={offered} height={16} /> : <span className="text-[#9fb2aa]">none</span>}
+        </span>
+        {bonuses.length ? (
+          <span className="inline-flex items-center gap-1">
+            <span className="text-[#7f9a92]">Bonuses</span>
+            <MiniTiles tiles={bonuses} height={16} />
+          </span>
+        ) : null}
+        <span className="inline-flex items-center gap-1">
+          <span className="text-[#7f9a92]">Melds</span>
+          {melds.length ? (
+            melds.map((meld) => (
+              <span key={meld.id} className="inline-flex items-center gap-0.5" title={`${meldLabel(meld.type)}${meld.feiSlots ? ` (${meld.feiSlots} Fei)` : ""}`}>
+                <span className="text-[#d7ded6]">{meldLabel(meld.type)}</span>
+                <MiniTiles tiles={meld.tiles} height={16} />
+              </span>
+            ))
+          ) : (
+            <span className="text-[#9fb2aa]">none</span>
+          )}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="text-[#7f9a92]">Discards</span>
+          {discards.length ? <MiniTiles tiles={discards} height={16} /> : <span className="text-[#9fb2aa]">none</span>}
+        </span>
+      </div>
+    </section>
+  );
+}
 
 function botAction(state: GameState, seat: Seat, style: BotStyle): GameAction | null {
   if (state.phase === "CLAIM_WINDOW" && state.claimWindow?.eligibleSeats.includes(seat) && !state.claimWindow.responses[seat]) {
@@ -53,9 +143,9 @@ export function SoloClient() {
   const [seed, setSeed] = useState(1);
   const [game, setGame] = useState<GameState>(() => createGame({ seed: "maju-ng-solo-1", dealerSeat: 0 }));
   const [speed, setSpeed] = useState<"normal" | "fast" | "instant">("normal");
-  const [debug, setDebug] = useState(false);
+  const [showHands, setShowHands] = useState(true);
   const [message, setMessage] = useState("");
-  const [botStyles] = useState<[BotStyle, BotStyle]>(["careful", "aggressive"]);
+  const [botStyles] = useState<[BotStyle, BotStyle]>([...BOT_STYLES]);
   const view = useMemo(() => toClientState(game, HUMAN), [game]);
   const hand = useMemo(() => sortedHand(view, HUMAN), [view]);
   const self = view.selfActions;
@@ -116,13 +206,36 @@ export function SoloClient() {
             <button className="rounded-lg border border-[#46645a] px-3 py-1.5" onClick={restart}>Restart</button>
           </div>
         </div>
+        <div className="grid grid-cols-2 gap-2 px-2 pb-2 sm:px-3">
+          {([1, 2] as const).map((seat) => {
+            const player = game.players[seat];
+            if (!player) return null;
+            const active =
+              (game.phase === "AWAITING_DISCARD" && game.turnSeat === seat) ||
+              (game.phase === "CLAIM_WINDOW" &&
+                Boolean(game.claimWindow?.eligibleSeats.includes(seat)) &&
+                !game.claimWindow?.responses[seat]) ||
+              (game.phase === "ROBBERY_WINDOW" &&
+                Boolean(game.robberyWindow?.eligibleSeats.includes(seat)) &&
+                !game.robberyWindow?.responses[seat]);
+            return (
+              <BotPanel
+                key={seat}
+                seat={seat}
+                player={player}
+                style={botStyles[seat - 1]}
+                active={active}
+                showHand={showHands}
+              />
+            );
+          })}
+        </div>
         <div className="flex min-h-[260px] flex-1 flex-col">
           <div className="px-3 pb-1 text-xs text-[#b9c9c1]">Hand {game.handNumber} · {game.phase.replaceAll("_", " ")} · Wall {view.wallRemaining} · Turn: {["You", "Bot 1", "Bot 2"][game.turnSeat]}</div>
           <div className="relative min-h-[280px] flex-1">
             <div className="absolute inset-0">
               <Table3D game={view} lobby={null} viewer={HUMAN} reactions={reactions} />
             </div>
-            {debug ? <div className="absolute left-3 top-3 rounded-lg bg-black/70 p-2 text-xs">Bot 1: {game.players[1].hand.join(" ")}<br/>Bot 2: {game.players[2].hand.join(" ")}</div> : null}
           </div>
           {game.phase === "ROUND_COMPLETED" ? (
             <div className="mx-2 my-2 rounded-xl border border-[#8a7650] bg-[#1b3932] p-4">
@@ -152,7 +265,7 @@ export function SoloClient() {
           )}
           {message ? <p role="status" className="px-3 py-1 text-center text-sm text-[#f0ad9e]">{message}</p> : null}
         </div>
-        <div className="flex justify-end px-3 pt-1"><label className="flex items-center gap-2 text-xs text-[#a9bbb2]"><input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} /> Reveal bot hands (debug)</label></div>
+        <div className="flex justify-end px-3 pt-1"><label className="flex items-center gap-2 text-xs text-[#a9bbb2]"><input type="checkbox" checked={showHands} onChange={(e) => setShowHands(e.target.checked)} /> Show bot hands</label></div>
       </main>
     </div>
   );
