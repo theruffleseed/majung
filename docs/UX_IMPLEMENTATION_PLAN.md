@@ -1,6 +1,6 @@
 # Physical Table UX — Implementation Plan
 
-**Status:** Phase 0 complete; Phases 1–4 implemented. Real-device acceptance still pending.  
+**Status:** Phase 0 complete; Phases 1–5 implemented. Real-device validation (Phase 6) is the remaining gate.  
 **Confirmed direction:** physical tile interaction, seat-perspective camera, integrated 3D local hand.
 
 ## 1. Scope and invariants
@@ -118,8 +118,13 @@ Names are guidance, not a mandate. Prefer small extractions over a wholesale sce
 **Acceptance:** UI renders only server-supplied choices and contributing tiles, never recomputes legality/priority/scoring; Chow alternatives remain distinct; timeouts disable decisions and resolve through the server; covered by `tests/claims.test.tsx`, render tests and server timeout tests.
 
 ### Phase 5 — Results and polish
-Add result choreography, avatar reactions, HUD refinement, audio/haptics and settings.  
-**Acceptance:** presentation agrees with authoritative result/settlement; effects never block decisions.
+- [x] Share one authoritative `ResultSummary` between multiplayer `ResultPanel` and Solo Test Mode: outcome/source, paid/raw fan and fan rows from `result`, winning hand, per-hand settlements, per-hand net deltas and match scores. The panel never recomputes fan or settlement.
+- [x] Add reduced-motion-aware result choreography (staggered result stages, result banner over the table) while keeping Next hand/Rematch immediately usable; the HUD and result banner are non-interactive (`pointer-events-none`) and never block decisions.
+- [x] Map chat reactions to available avatar clips (Huat/Nice → win, Oops/Sakit → lose, Breathe → thinking, GG → react) with a 2.2s expiry timer; fix stale reaction poses; show winner/loser clips from authoritative results and settle on idle with reduced motion.
+- [x] Refine the table HUD with status, round/hand/wall, viewer-relative seat names, winds, dealer/offline markers, match scores and a turn/claim/robbery deadline progress bar.
+- [x] Add a persisted Haptics setting (default on) and best-effort `playHaptic` cues for own tile selection/discard, turn start, claim/robbery decisions and hand results; haptics silently no-op when unsupported or disabled.
+- [x] Respect both the OS `prefers-reduced-motion` media query and the in-app Reduce motion setting for result/banner animations and avatar poses.
+**Acceptance:** presentation agrees with authoritative result/settlement; effects are CSS-only or render-only and never intercept or delay decisions; covered by `tests/presentation.test.tsx`, `tests/render.test.tsx` and local browser checks.
 
 ### Phase 6 — Real-device validation
 Test three players on iOS Safari and Android Chrome, portrait/landscape, background/resume, reconnect, full matches, reduced motion and fallback.  

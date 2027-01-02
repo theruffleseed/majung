@@ -5,12 +5,22 @@ import type { ClaimResponse, GameSnapshot, SelfActions } from "@maju-ng/shared-t
 import { TileFace, tileName } from "@maju-ng/ui";
 import { sendAction } from "@/lib/connection";
 import { deadlineSeconds } from "@/lib/gameText";
+import { playHaptic, type HapticKind } from "@/lib/haptics";
 import { playSound, type SoundKind } from "@/lib/sound";
 import { useServerNow } from "@/lib/useNow";
 import { ClaimChoices, RobberyChoices } from "./ClaimChoices";
 
+function hapticForCue(cue: SoundKind): HapticKind {
+  if (cue === "claim") return "claim";
+  if (cue === "draw") return "draw";
+  return "select";
+}
+
 function sendAndCue(action: Parameters<typeof sendAction>[0], cue: SoundKind = "claim") {
-  if (sendAction(action)) playSound(cue);
+  if (sendAction(action)) {
+    playSound(cue);
+    playHaptic(hapticForCue(cue));
+  }
 }
 
 function SelfTurnActions({ self }: { self: SelfActions }) {
@@ -88,6 +98,7 @@ export function ActionBar({ snapshot }: { snapshot: GameSnapshot }) {
     if (sendAction({ type: "CLAIM_RESPONSE", response })) {
       setPendingClaim(JSON.stringify(response));
       playSound("claim");
+      playHaptic("claim");
     }
   }
 
@@ -96,6 +107,7 @@ export function ActionBar({ snapshot }: { snapshot: GameSnapshot }) {
     if (sendAction({ type: "ROBBERY_RESPONSE", response })) {
       setPendingRobbery(response.type);
       playSound(response.type === "WIN" ? "claim" : "select");
+      playHaptic(response.type === "WIN" ? "claim" : "select");
     }
   }
 

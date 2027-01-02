@@ -17,7 +17,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function Check({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
   return (
-    <span className="flex min-h-11 items-center gap-3">
+    <label className="flex min-h-11 cursor-pointer items-center gap-3">
       <input
         type="checkbox"
         className="h-5 w-5 accent-[#1f5a52]"
@@ -25,7 +25,7 @@ function Check({ checked, onChange, label }: { checked: boolean; onChange: (valu
         onChange={(event) => onChange(event.target.checked)}
       />
       <span className="text-[15px]">{label}</span>
-    </span>
+    </label>
   );
 }
 
@@ -88,6 +88,10 @@ export function SettingsSheet() {
         <div className="mt-2">
           <Check checked={settings.reducedMotion} onChange={(value) => updateSetting("reducedMotion", value)} label="Reduce motion" />
           <Check checked={settings.sound} onChange={(value) => updateSetting("sound", value)} label="Sound" />
+          <Check checked={settings.haptics} onChange={(value) => updateSetting("haptics", value)} label="Haptics" />
+          <p className="text-xs leading-relaxed text-muted">
+            Haptics vibrates briefly on your discards, turn alerts, claims and results on supported mobile browsers.
+          </p>
         </div>
       </section>
 

@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { ClientGameState, LobbyView, ReactionMessage, Seat, TileKind } from "@maju-ng/shared-types";
 import type { Meld } from "@maju-ng/mahjong-engine";
-import type { AvatarClipId } from "@maju-ng/avatar-system";
 import type { AvatarConfig } from "@maju-ng/shared-types";
 import { relativeSeat, sortedHand } from "@/lib/gameText";
 import { useGameStore } from "@/lib/store";
@@ -15,6 +14,7 @@ import { ConcealedHand3D, OpponentHandBacks } from "./TableHand3D";
 import { TableSequence } from "./TableSequence3D";
 import { TableTile } from "./TableTile3D";
 import { TABLE_SURFACE_Y } from "@/lib/hand3d";
+import { activeReactionsBySeat, avatarClipForSeat, REACTION_DISPLAY_MS } from "@/lib/presentation";
 
 const TABLE_RADIUS = 3.18;
 const TABLE_TOP = TABLE_SURFACE_Y;
@@ -215,14 +215,20 @@ function Scene({
     [settings.adultConfirmed, settings.adultPhysics, settings.reducedMotion, settings.physicsCondition, settings.physicsSoftness, settings.physicsDamping],
   );
 
-  const recentReactionBySeat = useMemo(() => {
-    const map = new Map<Seat, number>();
-    const now = Date.now();
-    for (const reaction of reactions) {
-      if (now - reaction.ts < 900) map.set(reaction.seat, reaction.ts);
-    }
-    return map;
-  }, [reactions]);
+  const [reactionNow, setReactionNow] = useState(() => Date.now());
+  const latestReactionTs = reactions.reduce((latest, reaction) => Math.max(latest, reaction.ts), 0);
+  useEffect(() => {
+    setReactionNow(Date.now());
+    if (reactions.length === 0) return;
+    const remaining = latestReactionTs + REACTION_DISPLAY_MS - Date.now();
+    if (remaining <= 0) return;
+    const timer = window.setTimeout(() => setReactionNow(Date.now()), remaining + 30);
+    return () => window.clearTimeout(timer);
+  }, [reactions, latestReactionTs]);
+  const activeReactions = useMemo(
+    () => activeReactionsBySeat(reactions, reactionNow),
+    [reactions, reactionNow],
+  );
 
   const seats: Seat[] = [0, 1, 2];
   const winnerSeat = game.phase === "ROUND_COMPLETED" && game.result?.outcome === "WIN" ? game.result.winnerSeat : undefined;
@@ -301,16 +307,15 @@ function Scene({
         // Every avatar faces inward toward the table, including the viewer.
         const connected = member?.connected ?? true;
 
-        let clip: AvatarClipId = "idle";
-        if (!reducedMotion) {
-          if (reactionBySeatHas(recentReactionBySeat, seat)) clip = "react";
-          else if (game.phase === "ROUND_COMPLETED") {
-            if (winnerSeat === seat) clip = "win";
-            else if (winnerSeat !== undefined) clip = "lose";
-          } else if (game.phase === "AWAITING_DISCARD" && game.turnSeat === seat) {
-            clip = "thinking";
-          }
-        }
+        const clip = avatarClipForSeat({
+          seat,
+          phase: game.phase,
+          turnSeat: game.turnSeat,
+          outcome: game.result?.outcome,
+          winnerSeat: game.result?.winnerSeat,
+          reaction: activeReactions.get(seat),
+          reducedMotion,
+        });
 
         return (
           <group key={seat}>
@@ -336,10 +341,6 @@ function Scene({
       })}
     </>
   );
-}
-
-function reactionBySeatHas(map: Map<Seat, number>, seat: Seat): boolean {
-  return map.has(seat);
 }
 
 export default function Table3D({

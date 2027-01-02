@@ -16,6 +16,7 @@ import {
   type HandInteractionAction,
   type VisualTile,
 } from "@/lib/hand3d";
+import { playHaptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { TableTile } from "./TableTile3D";
 
@@ -204,9 +205,11 @@ export function ConcealedHand3D({
       dispatch({ type: "TAP", tileId: session.tileId, allowed: true });
       if (wasSelected) {
         playSound("discard");
+        playHaptic("discard");
         requestDiscard(entry);
       } else {
         playSound("select");
+        playHaptic("select");
       }
       return;
     }
@@ -214,6 +217,7 @@ export function ConcealedHand3D({
     dispatch(action);
     if (session.dragDistance >= HAND_DRAG_THRESHOLD_PX && session.overTarget) {
       playSound("discard");
+      playHaptic("discard");
       requestDiscard(entry);
     }
   }, [clearWindowListeners, controls, requestDiscard]);
@@ -256,6 +260,7 @@ export function ConcealedHand3D({
           session.moved = true;
           dispatch({ type: "DRAG_START", tileId: session.tileId, allowed: true });
           playSound("select");
+          playHaptic("select");
         }
         if (!session.moved) return;
         const point = pointerToPlane(moveEvent.clientX, moveEvent.clientY);

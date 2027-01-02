@@ -1,14 +1,18 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createGame, createNextHand, applyAction, getSelfActions, sortTiles, toClientState, type GameAction, type GameState, type Seat, type TileKind } from "@maju-ng/mahjong-engine";
 import { TileFace, tileName } from "@maju-ng/ui";
 import { HandStrip } from "@/components/HandStrip";
 import { ClaimChoices, RobberyChoices } from "@/components/ClaimChoices";
 import { TopBar } from "@/components/TopBar";
 import { sortedHand } from "@/lib/gameText";
+import { playHaptic } from "@/lib/haptics";
+import { playSound } from "@/lib/sound";
 import { useGameStore } from "@/lib/store";
+import { ResultBanner } from "@/components/ResultBanner";
+import { ResultSummary } from "@/components/ResultSummary";
 
 const Table3D = dynamic(() => import("@/components/Table3D"), { ssr: false, loading: () => <div className="flex h-full items-center justify-center text-sm text-[#c6d4ce]">Loading 3D table…</div> });
 const HUMAN: Seat = 0;
@@ -156,6 +160,20 @@ export function SoloClient() {
   const canDiscard = view.phase === "AWAITING_DISCARD" && view.turnSeat === HUMAN && Boolean(self?.mustDiscard);
   const delay = speed === "instant" ? 0 : speed === "fast" ? 140 : 650;
 
+  const resultKey =
+    view.phase === "ROUND_COMPLETED" && view.result
+      ? `${view.handNumber}:${view.result.outcome}:${view.result.winnerSeat ?? ""}`
+      : null;
+  const previousResultKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (resultKey && previousResultKey.current !== resultKey && view.result) {
+      const cue = view.result.outcome === "WIN" && view.result.winnerSeat === HUMAN ? "win" : "lose";
+      playSound(cue);
+      playHaptic(cue);
+    }
+    previousResultKey.current = resultKey;
+  }, [resultKey, view.result]);
+
   function dispatch(action: GameAction): boolean {
     const result = applyAction(game, action);
     if (!result.ok) { setMessage(result.error); return false; }
@@ -261,13 +279,19 @@ export function SoloClient() {
                 onDiscard={(tile) => dispatch({ type: "DISCARD", seat: HUMAN, tile })}
               />
             </div>
+            <ResultBanner game={view} viewer={HUMAN} labels={["You", "Bot 1", "Bot 2"]} />
           </div>
-          {game.phase === "ROUND_COMPLETED" ? (
-            <div className="mx-2 my-2 rounded-xl border border-[#8a7650] bg-[#1b3932] p-4">
-              <h2 className="font-semibold">{game.result?.outcome === "WIN" ? `Winner: ${["You", "Bot 1", "Bot 2"][game.result.winnerSeat ?? 0]}` : "Draw"}</h2>
-              <p className="mt-1 text-sm text-[#c6d4ce]">Scores: You {game.matchScores[0]} · Bot 1 {game.matchScores[1]} · Bot 2 {game.matchScores[2]}</p>
-              <button className="btn btn-primary mt-3" onClick={nextHand} disabled={game.matchComplete}>Next hand</button>
-              {game.matchComplete ? <button className="btn btn-secondary ml-2 mt-3" onClick={restart}>New match</button> : null}
+          {game.phase === "ROUND_COMPLETED" && view.result ? (
+            <div className="scroll-quiet mx-2 my-2 max-h-[55dvh] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink">
+              <ResultSummary
+                game={view}
+                viewer={HUMAN}
+                name={(seat) => ["You", "Bot 1", "Bot 2"][seat] ?? `Seat ${seat + 1}`}
+              />
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                <button className="btn btn-primary" onClick={nextHand} disabled={game.matchComplete}>Next hand</button>
+                {game.matchComplete ? <button className="btn btn-secondary" onClick={restart}>New match</button> : null}
+              </div>
             </div>
           ) : (
             <>

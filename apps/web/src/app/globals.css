@@ -238,10 +238,47 @@ body {
   animation: result-in 180ms ease-out;
 }
 
+@keyframes result-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.result-stage {
+  animation: result-stage-in 200ms ease-out both;
+}
+
+@keyframes result-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.result-banner {
+  animation: result-banner-in 200ms ease-out both;
+}
+
+[data-reduced-motion="true"].result-banner,
+[data-reduced-motion="true"].result-in,
+[data-reduced-motion="true"] .result-stage,
+[data-reduced-motion="true"] .result-banner {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bubble-pop,
   .sheet-in,
-  .result-in {
+  .result-in,
+  .result-stage,
+  .result-banner {
     animation: none;
   }
   * {

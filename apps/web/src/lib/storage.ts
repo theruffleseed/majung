@@ -20,6 +20,7 @@ export interface LocalSettings {
   tableMode: TableMode;
   quality: Quality;
   sound: boolean;
+  haptics: boolean;
   reducedMotion: boolean;
   adultConfirmed: boolean;
   adultPhysics: boolean;
@@ -49,6 +50,7 @@ export const DEFAULT_SETTINGS: LocalSettings = {
   tableMode: "3d",
   quality: "medium",
   sound: true,
+  haptics: true,
   reducedMotion: false,
   adultConfirmed: false,
   adultPhysics: false,
@@ -162,6 +164,7 @@ export function loadSettings(): LocalSettings {
     tableMode,
     quality,
     sound: raw.sound !== false,
+    haptics: raw.haptics !== false,
     reducedMotion: raw.reducedMotion === true,
     adultConfirmed,
     // Physics can never be on unless the adult confirmation is also stored.

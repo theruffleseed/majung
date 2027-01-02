@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { TileKind } from "@maju-ng/shared-types";
 import { TileFace, tileName } from "@maju-ng/ui";
+import { playHaptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 
 export interface HandStripProps {
@@ -29,10 +30,12 @@ export function HandStrip({ tiles, canDiscard, forbidden, onDiscard }: HandStrip
     if (selected === index) {
       setSelected(null);
       playSound("discard");
+      playHaptic("discard");
       onDiscard(tile);
     } else {
       setSelected(index);
       playSound("select");
+      playHaptic("select");
     }
   }
 

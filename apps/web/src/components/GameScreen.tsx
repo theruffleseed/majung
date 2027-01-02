@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameSnapshot, LobbyView, Seat } from "@maju-ng/shared-types";
 import { sendAction } from "@/lib/connection";
 import { sortedHand, tableStatusLine } from "@/lib/gameText";
+import { playHaptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { useGameStore } from "@/lib/store";
 import { useServerNow } from "@/lib/useNow";
@@ -12,8 +13,10 @@ import { hasWebGL } from "@/lib/webgl";
 import { ActionBar } from "./ActionBar";
 import { HandStrip } from "./HandStrip";
 import { ReactionLayer } from "./ReactionLayer";
+import { ResultBanner } from "./ResultBanner";
 import { ResultPanel } from "./ResultPanel";
 import { Table2D } from "./Table2D";
+import { TableHud } from "./TableHud";
 import { TableBoundary } from "./TableBoundary";
 
 const Table3D = dynamic(() => import("./Table3D"), {
@@ -59,18 +62,21 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
 
   const statusLine = tableStatusLine(snapshot, lobby, viewer, now);
   const showDiscardHint = canDiscard && ownHand.length > 0;
-  const metaLine = showDiscardHint
+  const discardHint = showDiscardHint
     ? use3d
       ? "Tap twice or drag a tile to discard"
       : "Tap a tile twice to discard"
-    : `Wall ${game.wallRemaining}`;
+    : undefined;
 
   // Short audio cues for turn start and hand results.
   const turnKey = `${game.handNumber}:${game.phase}:${game.turnSeat}`;
   const previousTurnKey = useRef<string | null>(null);
   useEffect(() => {
     if (previousTurnKey.current !== null && previousTurnKey.current !== turnKey) {
-      if (game.phase === "AWAITING_DISCARD" && game.turnSeat === viewer) playSound("turn");
+      if (game.phase === "AWAITING_DISCARD" && game.turnSeat === viewer) {
+        playSound("turn");
+        playHaptic("turn");
+      }
     }
     previousTurnKey.current = turnKey;
   }, [turnKey, game.phase, game.turnSeat, viewer]);
@@ -80,7 +86,9 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
   useEffect(() => {
     if (resultKey && previousResultKey.current !== resultKey && game.result) {
       if (game.result.outcome === "WIN") {
-        playSound(game.result.winnerSeat === viewer ? "win" : "lose");
+        const cue = game.result.winnerSeat === viewer ? "win" : "lose";
+        playSound(cue);
+        playHaptic(cue);
       }
     }
     previousResultKey.current = resultKey;
@@ -99,10 +107,14 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between gap-3 px-4 pb-1 text-[13px] leading-tight text-[#d7ded6]">
-        <span className="min-w-0 truncate">{statusLine}</span>
-        <span className="flex-none text-[#9fb2aa]">{metaLine}</span>
-      </div>
+      <TableHud
+        snapshot={snapshot}
+        lobby={lobby}
+        viewer={viewer}
+        statusLine={statusLine}
+        hint={discardHint}
+        now={now}
+      />
 
       <div className="relative min-h-[190px] flex-1 px-2 pb-1 sm:px-4">
         {use3d ? (
@@ -120,8 +132,14 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
         ) : (
           <Table2D game={game} lobby={lobby} viewer={viewer} />
         )}
+        {showResult && game.result ? (
+          <ResultBanner
+            game={game}
+            viewer={viewer}
+            nameOf={(seat) => lobby?.seats?.[seat]?.name ?? `Seat ${seat + 1}`}
+          />
+        ) : null}
         <ReactionLayer reactions={reactions} viewer={viewer} />
-        {settings.reducedMotion ? null : null}
       </div>
 
       {showResult && game.result ? (
