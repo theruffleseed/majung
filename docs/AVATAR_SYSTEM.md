@@ -123,25 +123,24 @@ figure.
   `physicsCondition` setting, are never added to `AvatarConfig`, are never sent to the server, and
   are never shown on other players' avatars. Confirming 18+ and enabling the physics layer are
   required before any outfit preview appears; turning physics off restores the original outfit.
-- For realistic avatars the outfit layer keeps the selected avatar's head, face and hair, and
-  swaps in the skinned sports-body base derived from Rocketbox `Sports_Female_01` /
-  `Sports_Male_01` (same 80-bone rig and bone positions, so both animate in lockstep). That body
-  has real exposed-skin geometry instead of recoloured shirt/jeans geometry. Its cleaned
-  2048px photographic skin colour, normal and roughness maps are loaded from
-  `/avatars/rocketbox/outfit/` and retinted with per-channel detail preservation to match the
-  selected preset's skin tone.
+- For realistic avatars the outfit layer swaps in the complete skinned sports model derived from
+  Rocketbox `Sports_Female_01` / `Sports_Male_01` (same rig and bone positions as the presets).
+  Both the body and its original head are kept together so the neck and collar share one
+  continuous skinned surface and one matched photographic skin tone, with no head-swap seam,
+  filler patch or gap at the shoulders and chest. Its 2048px body skin colour and matching head
+  colour/normal/roughness maps are loaded from `/avatars/rocketbox/outfit/`.
 - Disconnected leftover swimwear shells (the original halter neck loop and side/back tie strips)
-  are filtered out of the base body geometry at load, and the base head's low neck/collar
-  triangles are kept as a skinned skin filler under the selected head so no gaps or background
-  show through at the collar, shoulders or chest. Those were the sources of clipping and
-  "missing polygon" artifacts when switching heads or animating arms.
+  are filtered out of the base body geometry at load. The selected preset is hidden only while
+  the local outfit model is active and its unused textures are disposed until the layer is
+  switched off.
 - Outfit albedo is painted on-device at 2048px over the base body's UV surface: tank top, bra,
   sports bra, briefs and bikini shapes are evaluated from bind-pose coordinates, with woven cloth
   variation and matching trim. Bra/sports straps are narrow continuous bands over the shoulder
-  and down the back. The same base body receives the NatuPy chest deformation, so the clothes and
-  skin move together. Normal/roughness maps stay shared, generated textures are disposed when the
-  avatar unloads or changes style, and the procedural avatar uses the same palette on its
-  primitive geometry.
+  and down the back. Per-style static normal and roughness maps keep fabric matte with a subtle
+  weave while exposed skin keeps its photographic normal/roughness detail. The same base body
+  receives the NatuPy chest deformation, so the clothes and skin move together. Generated
+  textures and loaded maps are disposed when the avatar unloads or changes style, and the
+  procedural avatar uses the same palette on its primitive geometry.
 - The studio preview adds a procedural RoomEnvironment PMREM light probe plus warm key, cool fill
   and rim lights, with stronger skin normal response and tuned roughness, so skin and fabric show
   soft specular highlights and less flat shading without any external HDR files.

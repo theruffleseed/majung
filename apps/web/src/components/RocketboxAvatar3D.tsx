@@ -17,12 +17,11 @@ import type { AvatarClipId } from "@maju-ng/avatar-system";
 import { clipSwayDrive, DRIVE_FPS, pointOffset, type SwayPointPositions } from "@/lib/swayDrive";
 import { outfitStyleForCondition } from "@/lib/outfits";
 import {
+  OUTFIT_BASE_TONES,
   applyOutfit,
   disposeOutfitSurface,
   loadSkinTextureSet,
-  prepareNeckFiller,
   prepareOutfitSurface,
-  type NeckFiller,
   type OutfitSurface,
   type SkinKind,
   type SkinTextureSet,
@@ -143,11 +142,18 @@ const BODY_MAP_KEYS: MaterialMapKey[] = [
   "alphaMap",
 ];
 
-/** Frees the hidden main body's textures while the local outfit base body is shown. */
-function disposeMainBodyTextures(avatar: RocketboxAvatar, body: THREE.SkinnedMesh): BodyTextureSnapshot | null {
-  const materials = (Array.isArray(body.material) ? body.material : [body.material]).filter(
-    (material): material is THREE.MeshStandardMaterial => Boolean((material as THREE.MeshStandardMaterial).isMeshStandardMaterial),
-  );
+/** Frees the hidden main avatar's textures while the complete outfit model is shown. */
+function disposeMainAvatarTextures(avatar: RocketboxAvatar): BodyTextureSnapshot | null {
+  const materialSet = new Set<THREE.MeshStandardMaterial>();
+  for (const mesh of avatar.skinnedMeshes) {
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) {
+      if ((material as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+        materialSet.add(material as THREE.MeshStandardMaterial);
+      }
+    }
+  }
+  const materials = Array.from(materialSet);
   if (materials.length === 0) return null;
   const entries: BodyTextureSnapshot["entries"] = [];
   for (const material of materials) {
@@ -320,7 +326,7 @@ interface BaseBody {
   avatar: RocketboxAvatar;
   animator: AvatarAnimator;
   surface: OutfitSurface;
-  neck: NeckFiller | null;
+  headMaterial: THREE.MeshStandardMaterial | null;
   deform: ChestDeform | null;
 }
 
@@ -358,9 +364,9 @@ export function RocketboxAvatar3D({
   const physicsOn = Boolean(physics?.enabled) && !reducedMotion;
   const skinKind: SkinKind = modelId.startsWith("Male") ? "male" : "female";
   const baseBodyId = skinKind === "male" ? "Outfit_Male" : "Outfit_Female";
-  const skinHex = modelOption.skinTone ?? "#c7916f";
-  const skinHexRef = useRef(skinHex);
-  skinHexRef.current = skinHex;
+  const outfitSkinHex = OUTFIT_BASE_TONES[skinKind];
+  const outfitSkinHexRef = useRef(outfitSkinHex);
+  outfitSkinHexRef.current = outfitSkinHex;
   const lod = detail === "low" ? "low" : "high";
   const loadKey = `${modelId}:${lod}`;
 
@@ -439,10 +445,10 @@ export function RocketboxAvatar3D({
     if (loaded && loadedKey === loadKey) onReady?.();
   }, [loaded, loadedKey, loadKey, onReady]);
 
-  // Load the real skinned sports-body base plus its clean high-resolution
-  // skin maps when the local 18+ outfit/physics layer is on. The selected
-  // avatar contributes its head and hair, so every preset keeps its identity
-  // while the body gets genuine skin geometry and detail.
+  // Load the complete skinned sports model (body + its own head) and clean
+  // high-resolution skin maps when the local 18+ outfit/physics layer is on.
+  // Keeping the model's matched head and body avoids any neck seam or
+  // mismatched skin-tone patches between separate head/body assets.
   useEffect(() => {
     if (!physicsOn || typeof window === "undefined") {
       setBase(null);
@@ -487,19 +493,35 @@ export function RocketboxAvatar3D({
           mesh.castShadow = false;
           mesh.receiveShadow = false;
           mesh.frustumCulled = false;
-          mesh.visible = false;
+          mesh.visible = true;
         }
-        body.visible = true;
-        surface = prepareOutfitSurface(baseAvatar, skinMaps, skinHexRef.current, skinKind === "male");
+        surface = prepareOutfitSurface(baseAvatar, skinMaps, outfitSkinHexRef.current, skinKind === "male");
         if (!surface) throw new Error("Outfit base has no usable body surface");
-        const neck = prepareNeckFiller(baseAvatar, skinKind, skinHexRef.current);
-        if (neck) neck.mesh.visible = true;
+        const head = baseAvatar.skinnedMeshes.find((mesh) => {
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          return materials.some((material) => /head/i.test(material?.name ?? ""));
+        });
+        let headMaterial: THREE.MeshStandardMaterial | null = null;
+        if (head) {
+          headMaterial = new THREE.MeshStandardMaterial({
+            name: "outfit_head",
+            map: skinMaps.headColorTexture,
+            normalMap: skinMaps.headNormalTexture,
+            normalScale: new THREE.Vector2(1.15, 1.15),
+            roughnessMap: skinMaps.headRoughnessTexture,
+            roughness: 1,
+            metalness: 0,
+            envMapIntensity: 0.85,
+          });
+          head.material = headMaterial;
+          head.visible = true;
+        }
         const deform = prepareChestDeform(baseAvatar);
         const animator = new AvatarAnimator(baseAvatar, { fade: 0.35 });
         baseAvatar.scene.visible = false;
         appliedClipRef.current = null;
         baseClipRef.current = null;
-        const next: BaseBody = { kind: skinKind, avatar: baseAvatar, animator, surface, neck, deform };
+        const next: BaseBody = { kind: skinKind, avatar: baseAvatar, animator, surface, headMaterial, deform };
         baseRef.current = next;
         setBase(next);
       } catch (error) {
@@ -520,7 +542,7 @@ export function RocketboxAvatar3D({
         current.animator.dispose();
         if (current.deform) restoreDeform(current.deform);
         disposeOutfitSurface(current.surface);
-        current.neck?.material.dispose();
+        current.headMaterial?.dispose();
         current.avatar.dispose();
       }
     };
@@ -572,20 +594,18 @@ export function RocketboxAvatar3D({
   // Apply the local clothing preset to the photographic skin body.
   useEffect(() => {
     if (!activeBase) return;
-    if (activeBase.neck) activeBase.neck.material.color.set(skinHex);
-    applyOutfit(activeBase.surface, outfitStyleForCondition(condition), skinHex);
-  }, [activeBase, condition, skinHex]);
+    applyOutfit(activeBase.surface, outfitStyleForCondition(condition), OUTFIT_BASE_TONES[activeBase.kind]);
+  }, [activeBase, condition]);
 
-  // Reveal the prepared base body only after its material is ready, hide the
-  // clothed main body, and free its now-unused high-res body textures so the
-  // preview stays comfortably within mobile WebGL memory budgets.
+  // Reveal the complete outfit model only after its material is ready, hide
+  // the selected preset completely, and free its unused high-res textures so
+  // mobile WebGL memory stays manageable.
   useEffect(() => {
     if (!loaded) return;
-    const mainBody = bodyMeshOf(loaded);
     const snapshot = bodyTextureSnapshotRef.current;
     if (snapshot && snapshot.avatar !== loaded) bodyTextureSnapshotRef.current = null;
     if (!activeBase) {
-      if (mainBody) mainBody.visible = true;
+      loaded.scene.visible = true;
       const current = bodyTextureSnapshotRef.current;
       if (current) {
         restoreMainBodyTextures(current);
@@ -593,14 +613,13 @@ export function RocketboxAvatar3D({
       }
       return;
     }
-    if (mainBody) {
-      mainBody.visible = false;
-      if (!bodyTextureSnapshotRef.current) {
-        bodyTextureSnapshotRef.current = disposeMainBodyTextures(loaded, mainBody);
-      }
+    loaded.scene.visible = false;
+    if (!bodyTextureSnapshotRef.current) {
+      bodyTextureSnapshotRef.current = disposeMainAvatarTextures(loaded);
     }
     activeBase.avatar.scene.visible = true;
     return () => {
+      loaded.scene.visible = true;
       activeBase.avatar.scene.visible = false;
     };
   }, [loaded, activeBase]);

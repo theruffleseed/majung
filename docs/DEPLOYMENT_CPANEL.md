@@ -26,15 +26,28 @@ and WebSocket upgrades all share one hostname.
   ```
   and upload `node_modules` (pnpm symlinks are relative).
 - The host glibc is older than the Next native SWC binary requires, so build on the server with
-  `next build --webpack`; Next falls back to WASM SWC automatically. The LVE memory cap also
-  needs `experimental.webpackMemoryOptimizations` and `experimental.cpus: 1` (set in
-  `apps/web/next.config.ts`); run the build with
-  `NODE_OPTIONS=--max-old-space-size=512 NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_GAME_SERVER_URL= ./node_modules/.bin/next build --webpack`.
+  `next build --webpack`; Next falls back to WASM SWC automatically. The account LVE memory cap is
+  about 1 GB, so `apps/web/next.config.ts` sets `experimental.webpackMemoryOptimizations`,
+  `experimental.cpus: 1`, and `experimental.webpackBuildWorker: false` (a separate build worker
+  doubles the footprint and gets SIGKILLed). Run the build from `apps/web` with:
+  ```bash
+  source ~/nodevenv/majung.learning.com.my/22/bin/activate
+  NODE_OPTIONS=--max-old-space-size=320 NEXT_SKIP_TYPECHECK=1 \
+    NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_GAME_SERVER_URL= \
+    ./node_modules/.bin/next build --webpack
+  ```
+  The type check is skipped in-process to keep the peak below the cap; run
+  `NODE_OPTIONS=--max-old-space-size=512 ./node_modules/.bin/tsc -p tsconfig.json --noEmit`
+  separately when needed. Keep `.next/cache` between deployments: a cold webpack compile plus
+  page-data worker reaches the cap, while a warm cache builds in a few seconds well under it. If
+  the cache is ever lost and a cold build still hits the cap, set `NEXT_SKIP_MINIFY=1` for that
+  one build (the config disables SWC minification only for that env flag) and rebuild after the
+  cache exists.
 - The build must happen with the app's `NEXT_PUBLIC_GAME_SERVER_URL` unset (or set to the public
   origin) before restarting Passenger via `touch tmp/restart.txt`.
 - `public/avatars/rocketbox/` contains the self-hosted realistic avatar GLBs (low and high LOD),
-  shared animation sets, thumbnails, the stripped outfit base bodies and clean 2048px skin maps
-  (about 47 MB). Sync that folder together with source changes and run `pnpm install` on the
+  shared animation sets, thumbnails, the stripped outfit base bodies, clean 2048px body/head skin
+  maps and per-style normal/roughness maps (about 50 MB). Sync that folder together with source changes and run `pnpm install` on the
   server after dependency updates such as `rocketbox-threejs`.
 - `.htaccess` keeps the CloudLinux Passenger block and adds deny rules for source, dependencies,
   logs and `.env`, blocks direct access to repo folders, forces HTTPS (except ACME challenges),
