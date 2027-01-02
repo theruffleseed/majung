@@ -104,12 +104,15 @@ the server-side timeout durations (production default is 1):
 - `@maju-ng/ui`: tile label helpers.
 - `@maju-ng/web`:
   - `tests/helpers.test.ts`: relative seat mapping, match winner/ties, host start checks, labels
-    and invite text, room-code input and timer clamps, settings defaults and 18+ gating,
-    profile/player-id/session round trips, fan list deduplication, sway drive frame shape.
+    and invite text, room-code input and timer clamps, settings defaults, 18+ gating and Phase 8
+    avatar settings persistence/clamping, profile/player-id/session round trips, fan list
+    deduplication, sway drive frame shape.
   - `tests/hand3d.test.ts`: visual hand ID reconciliation across sorts/draws/removals, the 3D hand interaction state machine (tap, drag, target, pending, rejection, cancel) and seat arc placement.
   - `tests/tableSequence.test.ts`: explicit wall layout, draw/tail-replacement origins, event-order animation queue, claimed-discard meld transition and reconnect/new-hand replay suppression.
   - `tests/claims.test.tsx`: sanitized claim option rendering (Win/Pong/Kong/Chow/Pass), contributing tiles, Fei substitutions, distinct Chow alternatives, robbery options, timeout countdown and disabled choices.
   - `tests/presentation.test.tsx`: reaction-to-clip mapping and expiry, avatar clip selection from reactions/result/reduced motion, timer fractions, settlement net deltas, result stage delays, haptic patterns/settings, authoritative result rendering, non-blocking result banner, compact HUD, Solo 2D seat labels and the table error boundary.
+  - `tests/avatarReactions.test.ts`: Phase 8 manifests (required expressions/gestures/dances), personality profiles/selection, event→reaction mapping, target-seat resolution, three-player simultaneous reactions, sequence dedupe/new-hand/gap/reconnect suppression, useful-draw privacy, priority interruption/queueing, cooldowns, frequency gating, manual emote dedupe and animation/reduced-motion hiding.
+  - `tests/avatarVoice.test.ts`: Mandarin manifest/placeholder flags and placeholder file presence, preload/caching, mute/volume/ambient settings, priority/cooldown/no-overlap, missing assets/edit failures/autoplay rejection, gesture unlock and disposal.
   - `tests/render.test.tsx`: server-side render smoke tests for the avatar preview and editor, hand
     strip, action bar (self turn, claim and robbery choices), 2D table and result panel. These
     catch render-time crashes and missing labels without needing a browser.

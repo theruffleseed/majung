@@ -1,6 +1,6 @@
 # Physical Table UX — Implementation Plan
 
-**Status:** Phase 0 complete; Phases 1–5 implemented; Phase 6 emulated/automated browser validation complete, physical-device sign-off pending.  
+**Status:** Phase 0 complete; Phases 1–5 implemented; Phase 6 emulated/automated browser validation complete (physical-device sign-off pending); Phase 8 expressive avatar system implemented.  
 **Confirmed direction:** physical tile interaction, seat-perspective camera, integrated 3D local hand.
 
 ## 1. Scope and invariants
@@ -135,6 +135,14 @@ Names are guidance, not a mandate. Prefer small extractions over a wholesale sce
 - [x] Fallback validation: explicit 2D mode and a forced no-WebGL context render the 2D table with visible accessible HandStrip and working discard. Fixed Solo Test Mode to honour `tableMode` / WebGL availability via `TableBoundary` + `Table2D` labels, and propagate runtime 3D failures to the 2D hand strip.
 - [ ] Physical iOS Safari and Android Chrome sign-off on agreed baseline devices, including ≥30 FPS performance measurement. Not available in this environment (only Chromium is installed and WebGL runs through software rendering); tracked in `docs/PHASE_6_VALIDATION.md`.
 **Acceptance:** automated/emulated validation found no stuck gestures, missing/duplicated tiles, duplicate actions or blocking defects; privacy remains covered by engine/server hidden-information tests and public `handCount`-only opponent backs. Hardware performance/real-device sign-off remains the only open gate.
+
+### Phase 8 — Expressive avatars (8.1–8.5)
+- [x] **8.1 Reaction infrastructure**: central pure `ReactionResolver` + `AvatarReactionController` in `lib/avatarReactions.ts`; maps authoritative `recentEvents` to target-seat intents (claims/Pong/Chow/Kong, robbed Kong, Kong declarations, useful viewer draw, win/loss/draw, dangerous discard, match win/loss/tie), with `seq` dedupe, first-snapshot/new-hand/gap/reconnect suppression, priority interruption, bounded queue, cooldowns, frequency gating, randomised variants and manual `ReactionMessage` emotes. No engine or protocol changes.
+- [x] **8.2 Expressions and body language**: inspected rigs (67 ARKit blendshapes, 25 shared clips); added ARKit expression tables (happy/shocked/angry/embarrassed/smug/laughing/sad/pouting), periodic blinking, procedural gesture/dance layer over existing clips (facepalm, shrug, pointing, clapping, hands on head, look away, laughing, fist pump, stomp, taunt, happy/victory dance, embarrassed shuffle, sleepy idle) and smooth interruption/fallback for missing shapes.
+- [x] **8.3 Mandarin voice**: `VOICE_MANIFEST` with Mandarin lines/translations and `AvatarVoiceManager` (preload/cache, gesture unlock, autoplay/missing-asset handling, priority, per-cue cooldown, no overlap, voice volume, personality delivery profiles, ambient cues). Bundled synthetic placeholder tones are clearly marked non-production; recorded Mandarin lines remain an asset task.
+- [x] **8.4 Personalities and manual emotes**: Playful, Tsundere and Elegant profiles stored on normalized `AvatarConfig.personality` with picker UI; existing ChatPanel reactions become cooldown-limited manual avatar emotes seen/heard by all players.
+- [x] **8.5 Settings**: persisted Avatar animations, Avatar voice, Voice volume, Reaction frequency and Ambient character sounds; reduced-motion and animations-off preserve functionality and keep controls usable.
+**Acceptance:** event mappings/target seats/three-player reactions/dedupe/reconnect/priority/queue/cooldown/missing assets/mute/animation-off/reduced-motion/simultaneous events covered by `tests/avatarReactions.test.ts` and `tests/avatarVoice.test.ts`; local native-browser checks confirmed live emote playback, voice asset loading, personality selection and settings persistence with no console errors. Real-device acceptance remains part of the Phase 6 hardware gate.
 
 ## 8. Test requirements
 

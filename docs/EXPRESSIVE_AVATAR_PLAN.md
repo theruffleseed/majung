@@ -40,3 +40,11 @@
 - No engine/scoring/network changes; no animation state in engine. Event processing runs only on snapshots; 3D layers mutate existing bones/morphs in the existing single `useFrame`.
 - At most one active performance per seat, bounded queue, short cooldowns, cached audio elements and no per-frame allocations beyond small sample objects; all timers/listeners/audio handles are cleaned up.
 - Opponent tile kinds are never read (only public events and the viewer's own hand for the useful-draw heuristic).
+
+## Implementation status (delivered)
+
+- **Created:** `apps/web/src/lib/avatarAnimations.ts`, `avatarReactions.ts`, `avatarVoice.ts`, `useAvatarReactions.ts`, `tests/avatarReactions.test.ts`, `tests/avatarVoice.test.ts`, `apps/web/public/audio/voice/zh/placeholder/*.wav` (18 synthetic placeholder tones), `docs/EXPRESSIVE_AVATAR_PLAN.md`.
+- **Modified:** `packages/shared-types/src/index.ts` and `packages/avatar-system/src/index.ts` (`personality` contract), `Avatar3DTypes.ts`, `RocketboxAvatar3D.tsx`, `Table3D.tsx`, `GameScreen.tsx`, `SoloClient.tsx`, `AvatarOptions.tsx`, `AvatarPreview3D.tsx`, `ChatPanel.tsx`, `SettingsSheet.tsx`, `lib/storage.ts`, render/helper/server fixtures via default avatar compatibility, documentation/roadmap/testing docs.
+- **Assets still required:** recorded Mandarin voice clips with natural/anime-inspired delivery (replace placeholder tone files while keeping manifest ids/text), and optional mocap-quality gesture/dance clips if higher fidelity than the current procedural layer is desired. No external APIs or live speech synthesis were added.
+- **Known limitations:** face expressions are ARKit blendshapes on realistic Rocketbox faces rather than anime geometry morphs (no blush/sparkle morphs); body gestures/dances are procedural approximations layered on existing 25 clips; 2D fallback hears voice/manual cues but has no 3D facial/body performance; real iOS/Android hardware performance (including all three avatars + voice) still needs physical-device validation.
+

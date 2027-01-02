@@ -163,3 +163,39 @@ through `normalizeAvatarConfig`.
   server. Chat is capped at 4 messages per 5 s, reactions at one per 500 ms.
 - Quick chat and reactions are fixed lists; free text is limited to 100 characters and rendered
   as plain text.
+
+## Expressive avatar system (Phase 8)
+
+### Rig and animation findings
+
+- Both shipped character models (`Female_Adult_08`, `Male_Adult_08`) and the outfit bases expose **67 ARKit blendshapes** (`AA_VI_*` visemes and `AK_01_*`…`AK_52_*` facial shapes: brows, cheeks, eyes, jaw, mouth, nose, tongue, cheek puff). Expressions use these existing shapes through `rocketbox-threejs` `FaceExpression`; models without a shape simply ignore that weight.
+- The shared clip packs contain 25 body clips (`idle_breathe`, `idle_look_around`, `yawn`, `talk`, `listen`, `wave`, `knock_door`, `work_table`, …) but **no dedicated facepalm/point/clap/dance clips**. Expressive gestures and dances therefore use an existing base clip plus a procedural additive bone layer (`lib/avatarAnimations.ts` sampled inside `RocketboxAvatar3D`).
+
+### Layers
+
+- **Base clip / idle**: existing `AvatarAnimator` clips and crossfades.
+- **Facial expressions**: `AVATAR_EXPRESSIONS` maps happy, shocked, angry, embarrassed, smug, laughing, sad and pouting to ARKit weights plus periodic blinking. Reduced motion or Avatar animations off returns to a neutral paused face.
+- **Upper-body / full-body gesture**: `AVATAR_GESTURES` covers facepalm, shrug, pointing, clapping, hands on head, looking away, laughing, celebratory fist pump, frustrated stomp, playful taunt, happy dance, victory dance, embarrassed shuffle and sleepy idle. Gestures fade in/out, are interrupted by higher-priority reaction cues, and are applied to both the main rig and the optional local outfit base.
+- **Voice/audio**: independent Mandarin voice layer (below).
+
+### Personalities
+
+`AvatarConfig.personality` is normalised by `@maju-ng/avatar-system` and stored on profiles/lobby seats so all clients agree: **Playful** (big teasing reactions, higher energy and faster delivery), **Tsundere** (pouting/frustration, stomps and fist pumps), and **Elegant** (calm claps, look-aways and controlled delivery). Profiles are selectable in `AvatarOptions` and default through `normalizeAvatarConfig` to Playful.
+
+### Reaction pipeline
+
+- `lib/avatarReactions.ts`: authoritative `recentEvents` → `ReactionResolver` intents (target-seat resolved for all three seats) → `AvatarReactionController` priority queue/interruption/cooldown/frequency/variation. Sequence dedupe uses `GameEvent.seq`; first snapshot, new hand, sequence gaps and `sequenceResetKey` reconnect resets suppress stale replay.
+- Event mappings include claimed discards (Pong/Chow/Kong washed through paired declared events once), Kong declarations, robbed Kong, useful viewer draw (viewer-private hand heuristic only), hand win/loss, dangerous discard/mistake, draw, and match win/loss/tie. Manual `ReactionMessage` emotes use the same controller and are seeded on mount/reconnect to avoid replay.
+- `lib/useAvatarReactions.ts` runs in `GameScreen` and `SoloClient` (so voice works in 2D fallback too) and passes presentation-only cues into `Table3D`/`RocketboxAvatar3D`; game actions and tile interactions are untouched.
+
+### Mandarin voice infrastructure and current assets
+
+- `lib/avatarVoice.ts` defines `VOICE_MANIFEST` (Mandarin text, translation, duration, priority, cooldown, placeholder flag) and `AvatarVoiceManager` (HTMLAudio preloading/cache, unlock on first gesture, autoplay/missing-asset handling, priority preemption, no-overlap, per-cue cooldown, personality playback-rate/volume profiles, ambient cues).
+- **Placeholder notice:** recorded Mandarin voice assets are not yet available. The files under `apps/web/public/audio/voice/zh/placeholder/` are small **synthetic placeholder tones** marked `placeholder: true` in the manifest and in Settings. They are not production voice acting and must be replaced by recorded Mandarin clips (keeping manifest text/ids) before release.
+
+### Settings, fallback and performance
+
+- `LocalSettings` persists Avatar animations, Avatar voice, Voice volume (0–1), Reaction frequency (low/normal/high) and Ambient character sounds alongside existing sound/haptics/reduced-motion settings.
+- Reduced motion and Avatar animations off hide facial/gesture layers and pause avatar animation; voice remains independently controlled. 2D/WebGL fallback displays the 2D table without 3D expressions, while the reaction controller/voice still runs.
+- At most one active cue per seat, bounded queue, cached audio handles and no per-frame React state updates keep the existing table interaction responsive. `RocketboxAvatar3D` disposes face controllers with each loaded avatar; voice elements/listeners/timers are cleaned up on unmount.
+

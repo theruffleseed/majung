@@ -95,3 +95,12 @@ Phases are ordered so each one leaves a testable artefact. Status is updated as 
 - [x] Repeated transparent reconnect test (three drop/reconnect cycles with state preserved).
 - [ ] Real-time soak/load test and low-end mobile frame-rate profiling (blocked by no browser /
       real device here).
+
+## Phase 10 — Expressive avatars (Phase 8 in UX plan)
+
+- [x] Reaction resolver/controller driven by authoritative events with sequence dedupe, reconnect suppression, priority, queue, cooldowns and randomised variants.
+- [x] ARKit blendshape expressions and procedural gesture/dance layer inside the existing Rocketbox renderer (no parallel avatar system).
+- [x] Mandarin voice manifest and cached HTMLAudio manager with clear placeholder-tone assets, autoplay/missing-asset handling and independent settings.
+- [x] Playful/Tsundere/Elegant personality profiles on `AvatarConfig.personality`, manual emote cooldown in ChatPanel, settings UI and persistence.
+- [x] Automated tests (`avatarReactions.test.ts`, `avatarVoice.test.ts`, storage/personality/render assertions) and browser checks for live emotes/settings.
+- [ ] Replace placeholder tones with recorded Mandarin voice lines and complete physical-device performance sign-off.
