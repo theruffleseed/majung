@@ -2,17 +2,15 @@
 
 ## Goals and constraints
 
-- Every player gets a recognisable 3D character. The default presets are self-hosted, realistic
-  human avatars from the Microsoft Rocketbox library (MIT), converted by `rocketbox-threejs` and
-  stored under `apps/web/public/avatars/rocketbox/`. The original procedural figure remains
-  available as the "Custom (procedural)" option. No paid avatar API or third-party runtime
-  service is used.
+- Every player gets a recognisable 3D character. The picker offers self-hosted, realistic human
+  avatars from the Microsoft Rocketbox library (MIT), converted by `rocketbox-threejs` and stored
+  under `apps/web/public/avatars/rocketbox/`. No paid avatar API or third-party runtime service is
+  used.
 - All choices are ids from `@maju-ng/avatar-system`, validated and normalised on both client and
   server (`normalizeAvatarConfig`), so a profile can never smuggle arbitrary geometry, shaders,
   URLs or strings into the room.
-- The 2D fallback and non-WebGL surfaces show the Rocketbox thumbnail for realistic presets, or
-  the same palette and accessories as a flat SVG card for the procedural figure, so a player
-  without WebGL still sees who is who.
+- The 2D fallback and non-WebGL surfaces show the Rocketbox thumbnail for every preset, so a
+  player without WebGL still sees who is who.
 
 ## Data model
 
@@ -27,30 +25,28 @@ interface AvatarConfig {
   bottomColor: string; // BOTTOM_COLORS id
   accentColor: string; // ACCENT_COLORS id
   accessory: "none" | "glasses" | "headband" | "earrings";
-  hat: "none" | "songkok" | "hijab" | "cap" | "kain";
+  hat: "none" | "songkok" | "cap" | "kain";
 }
 ```
 
-The styling fields (`body`, skin, hair, colours, accessory, hat) are read by the procedural
-model. A realistic preset is a complete ready-made look; the editor hides the procedural-only
-styling controls while a realistic model is active. Profiles saved before `model` existed are
-migrated to `Female_Adult_08` by `normalizeAvatarConfig`; `"procedural"` selects the custom
-figure.
+Each preset is a complete ready-made look, so the editor only offers the character picker. The
+styling fields remain in the normalised config for backward compatibility with saved profiles but
+are no longer editable. Profiles saved with a removed model id (`Female_Adult_06`, `Male_Adult_04`
+or `procedural`) or before `model` existed migrate to `Female_Adult_08` through
+`normalizeAvatarConfig`.
 
 `packages/avatar-system` exports:
 
-- `AVATAR_MODELS`: the realistic presets (`Female_Adult_01`, `03`, `06`, `08`, `15`, `17`,
-  `Male_Adult_04`, `08`) plus `procedural`, each with a label, thumbnail path and, for realistic
-  presets, the NatuPy one-breast volume used by the optional adult physics layer.
-- `BODY_PRESETS` (height, build, widths, head scale and NatuPy volume for the procedural model),
-  colour option tables, `DEFAULT_AVATAR`, `avatarModel(id)`, `isRealisticModel(id)`,
-  `avatarPalette(config)` and `AVATAR_CLIPS` metadata (`idle`, `thinking`, `draw`, `discard`,
-  `win`, `lose`, `react`).
+- `AVATAR_MODELS`: the six realistic presets (`Female_Adult_01`, `03`, `08`, `15`, `17`,
+  `Male_Adult_08`), each with a label, thumbnail path, the NatuPy one-breast volume and skin tone
+  used by the optional local adult layer.
+- Legacy styling tables (`BODY_PRESETS`, colour options), `DEFAULT_AVATAR`, `avatarModel(id)`,
+  `isRealisticModel(id)`, `avatarPalette(config)` and `AVATAR_CLIPS` metadata (`idle`, `thinking`,
+  `draw`, `discard`, `win`, `lose`, `react`).
 
 ## Rendering in the web client
 
-- `Avatar3D` is a small switch: realistic presets render through `RocketboxAvatar3D`, and
-  `procedural` renders through `ProceduralAvatar3D`.
+- `Avatar3D` renders every preset through `RocketboxAvatar3D`.
 - `RocketboxAvatar3D` calls `loadAvatar({ id, lod, baseUrl })` and the shared
   `loadClipSet(clipSetUrl(skeleton))` from `rocketbox-threejs`, plays clips through
   `AvatarAnimator`, and disposes its avatar/animator when unmounted or when the model changes.
@@ -62,16 +58,12 @@ figure.
 - `RocketboxAvatar3D` loads its assets from `/avatars/rocketbox/<id>.<lod>.glb` and
   `/avatars/rocketbox/animations/rocketbox-anims-<female|male>.glb`. Asset references are static
   and same-origin; nothing is fetched from a third-party host at runtime.
-- `ProceduralAvatar3D` builds a smooth lathe-sculpted figure with layered hair, hats, glasses and
-  clothing from the palette. Its animation is procedural and driven by `AVATAR_CLIPS`: idle
-  breathing bob and sway, thinking lean, draw/discard arm reaches, win jump and lose slump.
-- `AvatarPreview` uses the Rocketbox WebP thumbnail cropped to a portrait frame for realistic
-  presets, and the SVG figure for procedural avatars. `LiveAvatarPreview` mounts the live R3F
-  studio preview with an accessible thumbnail/SVG fallback, so it works before hydration and
-  without WebGL.
+- `AvatarPreview` uses the Rocketbox WebP thumbnail cropped to a portrait frame.
+  `LiveAvatarPreview` mounts the live R3F studio preview with the same thumbnail as an accessible
+  fallback, so it works before hydration and without WebGL.
 - The avatar editor (`/avatar`) and the in-lobby avatar sheet share `AvatarOptions`: a character
-  picker with the realistic thumbnails and the Custom (procedural) option, the live 3D studio
-  preview, and Idle / React / Win preview controls. The studio preview uses `OrbitControls`:
+  picker with the six realistic thumbnails, the live 3D studio preview, and Idle / React / Win
+  preview controls. The studio preview uses `OrbitControls`:
   drag to rotate around the avatar, drag with two fingers (or right mouse button) to pan,
   pinch (touch) or scroll (mouse) to zoom, with the pan target radius and vertical angles
   clamped so the avatar cannot be lost off-screen. When a realistic model is selected the live preview
@@ -139,16 +131,14 @@ figure.
   and down the back. Per-style static normal and roughness maps keep fabric matte with a subtle
   weave while exposed skin keeps its photographic normal/roughness detail. The same base body
   receives the NatuPy chest deformation, so the clothes and skin move together. Generated
-  textures and loaded maps are disposed when the avatar unloads or changes style, and the
-  procedural avatar uses the same palette on its primitive geometry.
+  textures and loaded maps are disposed when the avatar unloads or changes style.
 - The studio preview adds a procedural RoomEnvironment PMREM light probe plus warm key, cool fill
   and rim lights, with stronger skin normal response and tuned roughness, so skin and fabric show
   soft specular highlights and less flat shading without any external HDR files.
 - Displacements are visually amplified for the small on-screen character and clamped to the
   model's documented limits; softness and damping are exposed only as the model's documented
   ranges.
-- For procedural avatars the N3 offset moves and tilts the separate clothed chest forms. For
-  realistic Rocketbox avatars, `RocketboxAvatar3D` builds a Gaussian chest weight map on the body
+- `RocketboxAvatar3D` builds a Gaussian chest weight map on the body
   mesh's rest pose around the two chest centres (derived from the spine and upper-arm bones),
   maps each vertex's skinning linear transform into model space, and writes the N3 offset into a
   dynamic position attribute each frame. Turning physics off restores the original geometry

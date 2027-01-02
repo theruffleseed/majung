@@ -57,14 +57,20 @@ describe("avatar system", () => {
     assert.equal(isRealisticModel(DEFAULT_AVATAR.model), true);
     assert.equal(isRealisticModel("procedural"), false);
     assert.equal(isRealisticModel("unknown"), false);
-    assert.equal(avatarModel("Male_Adult_04").label, "Grey blazer");
+    assert.equal(avatarModel("unknown").id, "Female_Adult_08");
+    for (const removed of ["Female_Adult_06", "Male_Adult_04", "procedural"]) {
+      assert.equal(AVATAR_MODELS.some((model) => model.id === removed), false);
+      assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, model: removed }).model, "Female_Adult_08");
+    }
+    const hatIds: string[] = HATS.map((hat) => hat.id);
+    assert.equal(hatIds.includes("hijab"), false);
     // Profiles saved before model ids existed get the realistic default.
     const legacy = { ...DEFAULT_AVATAR } as Record<string, unknown>;
     delete legacy.model;
     assert.equal(normalizeAvatarConfig(legacy).model, "Female_Adult_08");
     assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, model: "not-a-model" }).model, "Female_Adult_08");
-    assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, model: "procedural" }).model, "procedural");
-    for (const model of AVATAR_MODELS.filter((entry) => entry.realistic)) {
+    for (const model of AVATAR_MODELS) {
+      assert.equal(model.realistic, true);
       assert.ok(model.thumbnail?.startsWith("/avatars/rocketbox/thumbs/"));
       assert.ok((model.swayVolumeMl ?? 0) > 0);
       assert.match(model.skinTone ?? "", /^#[0-9a-f]{6}$/i);

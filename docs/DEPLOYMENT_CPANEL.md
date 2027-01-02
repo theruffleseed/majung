@@ -25,24 +25,28 @@ and WebSocket upgrades all share one hostname.
   "pnpm": { "supportedArchitectures": { "os": ["linux"], "cpu": ["x64"], "libc": ["glibc"] } }
   ```
   and upload `node_modules` (pnpm symlinks are relative).
-- The host glibc is older than the Next native SWC binary requires, so build on the server with
-  `next build --webpack`; Next falls back to WASM SWC automatically. The account LVE memory cap is
-  about 1 GB, so `apps/web/next.config.ts` sets `experimental.webpackMemoryOptimizations`,
-  `experimental.cpus: 1`, and `experimental.webpackBuildWorker: false` (a separate build worker
-  doubles the footprint and gets SIGKILLed). Run the build from `apps/web` with:
+- The host glibc is older than the Next native SWC binary requires, so builds on the server use
+  `next build --webpack` with the WASM SWC fallback. The account LVE memory cap is about 1 GB,
+  which is tight enough that a cold build can be SIGKILLed during compilation, page-data
+  collection or minification. The reliable path is to build on a normal Linux Node 22 machine or
+  CI and upload the `.next` output:
   ```bash
-  source ~/nodevenv/majung.learning.com.my/22/bin/activate
-  NODE_OPTIONS=--max-old-space-size=320 NEXT_SKIP_TYPECHECK=1 \
-    NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_GAME_SERVER_URL= \
+  cd apps/web
+  NODE_OPTIONS=--max-old-space-size=2048 NEXT_PUBLIC_GAME_SERVER_URL= \
     ./node_modules/.bin/next build --webpack
+  # Rewrite the local checkout root embedded in server bundles/manifests.
+  root=$(realpath ../..)
+  grep -rlI "$root" .next --exclude-dir=cache --exclude-dir=dev | \
+    xargs sed -i "s#$root#/home/learningcom/majung.learning.com.my#g"
+  tar -czf /tmp/next_build.tar.gz --exclude=cache --exclude=dev .next
+  scp /tmp/next_build.tar.gz tlc:~/majung.learning.com.my/apps/web/
+  ssh tlc 'cd ~/majung.learning.com.my/apps/web && rm -rf .next && tar -xzf next_build.tar.gz && rm next_build.tar.gz && touch ../../tmp/restart.txt'
   ```
-  The type check is skipped in-process to keep the peak below the cap; run
-  `NODE_OPTIONS=--max-old-space-size=512 ./node_modules/.bin/tsc -p tsconfig.json --noEmit`
-  separately when needed. Keep `.next/cache` between deployments: a cold webpack compile plus
-  page-data worker reaches the cap, while a warm cache builds in a few seconds well under it. If
-  the cache is ever lost and a cold build still hits the cap, set `NEXT_SKIP_MINIFY=1` for that
-  one build (the config disables SWC minification only for that env flag) and rebuild after the
-  cache exists.
+  Run `pnpm --filter @maju-ng/web typecheck` separately (or keep Next's type check on when not
+  memory constrained). If a host build is needed, keep `.next/cache` between runs, use
+  `NODE_OPTIONS=--max-old-space-size=320 NEXT_SKIP_TYPECHECK=1`, and set `NEXT_SKIP_MINIFY=1` only
+  when a cold build would otherwise hit the cap; the config disables the build worker and
+  minification only for those env-gated low-memory paths.
 - The build must happen with the app's `NEXT_PUBLIC_GAME_SERVER_URL` unset (or set to the public
   origin) before restarting Passenger via `touch tmp/restart.txt`.
 - `public/avatars/rocketbox/` contains the self-hosted realistic avatar GLBs (low and high LOD),

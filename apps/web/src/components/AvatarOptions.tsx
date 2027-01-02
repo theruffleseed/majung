@@ -1,93 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
 import {
-  ACCENT_COLORS,
-  ACCESSORIES,
   AVATAR_MODELS,
-  BODY_PRESETS,
-  BOTTOM_COLORS,
-  HAIR_COLORS,
-  HAIR_STYLES,
-  HATS,
-  PROCEDURAL_MODEL_ID,
-  SKIN_TONES,
-  TOP_COLORS,
   avatarModel,
-  type ColorOption,
+  type AvatarClipId,
 } from "@maju-ng/avatar-system";
-import type { AvatarConfig } from "@maju-ng/shared-types";
-import type { AvatarClipId } from "@maju-ng/avatar-system";
 import { useGameStore } from "@/lib/store";
 import { OUTFIT_STYLES, outfitStyleForCondition } from "@/lib/outfits";
-import { AvatarPreview } from "./AvatarPreview";
 import { LiveAvatarPreview } from "./LiveAvatarPreview";
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="text-sm font-medium text-ink">{title}</h2>
-      <div className="mt-2 flex flex-wrap items-center gap-2">{children}</div>
-    </section>
-  );
-}
-
-function Swatches({
-  options,
-  value,
-  onPick,
-}: {
-  options: ColorOption[];
-  value: string;
-  onPick: (id: string) => void;
-}) {
-  return (
-    <>
-      {options.map((option) => (
-        <button
-          key={option.id}
-          type="button"
-          className="swatch"
-          style={{ background: option.hex }}
-          aria-label={option.label}
-          aria-pressed={value === option.id}
-          title={option.label}
-          onClick={() => onPick(option.id)}
-        />
-      ))}
-    </>
-  );
-}
-
-function Choices({
-  options,
-  value,
-  onPick,
-}: {
-  options: ReadonlyArray<{ id: string; label: string }>;
-  value: string;
-  onPick: (id: string) => void;
-}) {
-  return (
-    <>
-      {options.map((option) => (
-        <button
-          key={option.id}
-          type="button"
-          className="chip"
-          aria-pressed={value === option.id}
-          onClick={() => onPick(option.id)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </>
-  );
-}
-
 /**
- * Avatar preview plus every appearance control. Shared by the full avatar page
- * and the in-lobby avatar sheet so both edit the same store state.
+ * Avatar preview plus character picker. Shared by the full avatar page and the
+ * in-lobby avatar sheet so both edit the same store state.
  */
 export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: boolean; clip?: AvatarClipId }) {
   const avatar = useGameStore((state) => state.profile.avatar);
@@ -96,10 +20,7 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
   const updateSetting = useGameStore((state) => state.updateSetting);
   const physicsOn = settings.adultConfirmed && settings.adultPhysics && !settings.reducedMotion;
   const activeOutfit = outfitStyleForCondition(settings.physicsCondition);
-
-  function set<K extends keyof AvatarConfig>(key: K, value: AvatarConfig[K]) {
-    setAvatarField(key, value);
-  }
+  const activeModel = avatarModel(avatar.model).id;
 
   return (
     <>
@@ -136,11 +57,11 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
           <h2 id="character-heading" className="text-sm font-medium text-ink">
             Character
           </h2>
-          <p className="text-xs text-muted">Lifelike presets, or Custom for full styling.</p>
+          <p className="text-xs text-muted">Choose a character.</p>
         </div>
-        <div className={`mt-2 grid gap-2 ${compact ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-5"}`}>
+        <div className={`mt-2 grid gap-2 ${compact ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6"}`}>
           {AVATAR_MODELS.map((model) => {
-            const active = (avatar.model ?? "Female_Adult_08") === model.id;
+            const active = activeModel === model.id;
             return (
               <button
                 key={model.id}
@@ -153,7 +74,7 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
                 }`}
               >
                 <span className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-[#ded7c7]">
-                  {model.realistic && model.thumbnail ? (
+                  {model.thumbnail ? (
                     <img
                       src={model.thumbnail}
                       alt=""
@@ -161,65 +82,14 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
                       decoding="async"
                       className="h-full w-full object-cover"
                     />
-                  ) : (
-                    <AvatarPreview avatar={{ ...avatar, model: PROCEDURAL_MODEL_ID }} height={compact ? 70 : 80} />
-                  )}
+                  ) : null}
                 </span>
                 <span className="mt-1 block truncate text-[11px] font-medium text-ink">{model.label}</span>
               </button>
             );
           })}
         </div>
-        {avatarModel(avatar.model).realistic ? (
-          <p className="mt-2 text-xs leading-relaxed text-muted">
-            Lifelike characters are ready-made looks. Choose Custom to edit body, skin, hair, clothes and accessories.
-          </p>
-        ) : null}
       </section>
-
-      {avatarModel(avatar.model).realistic ? null : (
-      <div className={`grid gap-x-10 ${compact ? "mt-5 gap-y-5" : "mt-8 gap-y-6 sm:grid-cols-2"}`}>
-        <Group title="Body">
-          <Choices
-            options={BODY_PRESETS.map((preset) => ({ id: preset.id, label: preset.label }))}
-            value={avatar.body}
-            onPick={(id) => set("body", id)}
-          />
-        </Group>
-        <Group title="Hat">
-          <Choices options={HATS} value={avatar.hat} onPick={(id) => set("hat", id as AvatarConfig["hat"])} />
-        </Group>
-        <Group title="Skin">
-          <Swatches options={SKIN_TONES} value={avatar.skin} onPick={(id) => set("skin", id)} />
-        </Group>
-        {avatar.hat !== "hijab" ? (
-          <>
-            <Group title="Hair">
-              <Choices options={HAIR_STYLES} value={avatar.hairStyle} onPick={(id) => set("hairStyle", id)} />
-            </Group>
-            <Group title="Hair colour">
-              <Swatches options={HAIR_COLORS} value={avatar.hairColor} onPick={(id) => set("hairColor", id)} />
-            </Group>
-          </>
-        ) : null}
-        <Group title="Top">
-          <Swatches options={TOP_COLORS} value={avatar.topColor} onPick={(id) => set("topColor", id)} />
-        </Group>
-        <Group title="Bottoms">
-          <Swatches options={BOTTOM_COLORS} value={avatar.bottomColor} onPick={(id) => set("bottomColor", id)} />
-        </Group>
-        <Group title="Accent">
-          <Swatches options={ACCENT_COLORS} value={avatar.accentColor} onPick={(id) => set("accentColor", id)} />
-        </Group>
-        <Group title="Accessory">
-          <Choices
-            options={ACCESSORIES}
-            value={avatar.accessory}
-            onPick={(id) => set("accessory", id as AvatarConfig["accessory"])}
-          />
-        </Group>
-      </div>
-      )}
     </>
   );
 }

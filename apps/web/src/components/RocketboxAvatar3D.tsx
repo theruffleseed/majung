@@ -26,7 +26,7 @@ import {
   type SkinKind,
   type SkinTextureSet,
 } from "@/lib/rocketboxOutfit";
-import type { Avatar3DProps } from "./ProceduralAvatar3D";
+import type { Avatar3DProps } from "./Avatar3DTypes";
 
 const ASSET_BASE = "/avatars/rocketbox";
 const CLIP_BASE = "/avatars/rocketbox/animations";
@@ -186,8 +186,8 @@ function restoreMainBodyTextures(snapshot: BodyTextureSnapshot): void {
 
 /**
  * Finds the clothed body mesh and builds a smooth chest-region deformation that
- * follows the same NatuPy soft-body model as the procedural avatar. The weights
- * are computed once from the rest-pose surface; each frame the model's offset is
+ * follows the NatuPy soft-body model. The weights are computed once from the
+ * rest-pose surface; each frame the model's offset is
  * mapped through the skinning transform so it moves with the animated skeleton.
  */
 function prepareChestDeform(avatar: RocketboxAvatar): ChestDeform | null {

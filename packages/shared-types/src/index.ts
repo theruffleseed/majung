@@ -30,9 +30,9 @@ export const DEFAULT_NEXT_HAND_SECONDS = 12;
 export const TURN_SECOND_OPTIONS = [15, 25, 40] as const;
 
 export interface AvatarConfig {
-  /** Mesh model id from @maju-ng/avatar-system (realistic preset or "procedural"). */
+  /** Mesh model id from @maju-ng/avatar-system (self-hosted realistic preset). */
   model?: string;
-  /** Body preset id from @maju-ng/avatar-system (used by the procedural model). */
+  /** Legacy styling metadata retained for profile compatibility. */
   body: string;
   skin: string;
   hairStyle: string;
@@ -41,7 +41,7 @@ export interface AvatarConfig {
   bottomColor: string;
   accentColor: string;
   accessory: "none" | "glasses" | "headband" | "earrings";
-  hat: "none" | "songkok" | "hijab" | "cap" | "kain";
+  hat: "none" | "songkok" | "cap" | "kain";
 }
 
 export interface RoomSettings {

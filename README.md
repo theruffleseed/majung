@@ -37,8 +37,8 @@ pnpm dev:server   # game server on http://localhost:2567
 pnpm dev:web      # web app on http://localhost:3000 (run in a second terminal)
 ```
 
-Open <http://localhost:3000>, pick a name and avatar (lifelike Rocketbox presets or the procedural
-custom figure), create a room, then join from two more
+Open <http://localhost:3000>, pick a name and avatar (self-hosted Rocketbox presets), create a
+room, then join from two more
 browser profiles (normal and private windows work) with the room code. The game server runs fully
 in memory by default.
 
@@ -130,14 +130,12 @@ production deployment on cPanel is documented in [`docs/DEPLOYMENT_CPANEL.md`](d
 ## Avatars
 
 The default avatar presets are realistic, self-hosted human GLBs from the Microsoft Rocketbox
-library (MIT), converted by `rocketbox-threejs` (MIT). Players can switch between eight ready-made
-characters, or choose Custom (procedural) for the original body, hair, clothing and accessory
-editor. Avatars animate through shared Rocketbox clips (idle, listen/thinking, talk, wave) or the
-procedural clip set.
+library (MIT), converted by `rocketbox-threejs` (MIT). Players can switch between six ready-made
+characters. Avatars animate through shared Rocketbox clips (idle, listen/thinking, talk, wave).
 
 ## Optional adult physics
 
-The table avatar (realistic or procedural) can use an optional soft-body physics layer for the local player only. It is off
+The table avatar can use an optional soft-body physics layer for the local player only. It is off
 by default, requires an explicit 18+ confirmation in Settings, never runs on remote players, and
 loads its coefficient tables lazily only after it is enabled. When enabled, the local avatar also
 previews the matching local-only clothing style: light clothing (tank top and shorts), bra, sports

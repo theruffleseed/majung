@@ -43,7 +43,7 @@ Phases are ordered so each one leaves a testable artefact. Status is updated as 
 - [x] Next.js 16 App Router, Tailwind v4, Zustand store, PWA manifest and service worker.
 - [x] Home: name, avatar editor, create room, join by code, invite-link prefill.
 - [x] Lobby: three seats, copy code, WhatsApp invite, ready, host settings, start.
-- [x] 3D table (React Three Fiber): procedural avatars, tiles, melds, discards, turn markers,
+- [x] 3D table (React Three Fiber): avatars, tiles, melds, discards, turn markers,
       animations, reactions, sound synthesis.
 - [x] 2D fallback table, quality settings, reconnect banner, resume after reload.
 - [x] Result screen with fan breakdown and settlements; next-hand and rematch flows.

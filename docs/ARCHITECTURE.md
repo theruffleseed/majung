@@ -10,7 +10,7 @@ packages/
   rulesets/           Versioned Ruleset objects (default: MY_3P_KL_V1)
   mahjong-engine/     Pure deterministic engine: tiles, wall, hands, scoring, claims, game flow
   shared-types/       Wire protocol: lobby views, snapshots, messages, validation helpers
-  avatar-system/      Procedural avatar presets, palettes, clip metadata, normalisation
+  avatar-system/      Avatar presets, legacy palettes, clip metadata, normalisation
   avatar-physics/     TypeScript port of NatuPy's reduced-order soft-body model (adult-only, optional)
   ui/                 Shared React primitives (tile face SVG)
 prisma/schema.prisma   Optional PostgreSQL persistence schema

@@ -97,7 +97,6 @@ export const ACCESSORIES = [
 export const HATS = [
   { id: "none", label: "None" },
   { id: "songkok", label: "Songkok" },
-  { id: "hijab", label: "Hijab" },
   { id: "cap", label: "Cap" },
   { id: "kain", label: "Kain" },
 ] as const;
@@ -113,7 +112,7 @@ export const BODY_PRESETS: BodyPreset[] = [
 export interface AvatarModelOption {
   id: string;
   label: string;
-  /** True for self-hosted realistic human GLB avatars; false for the procedural rig. */
+  /** True for self-hosted realistic human GLB avatars. */
   realistic: boolean;
   thumbnail?: string;
   /** NatuPy one-breast volume used by the optional 18+ soft-body layer. */
@@ -121,8 +120,6 @@ export interface AvatarModelOption {
   /** Skin tone for the local outfit preview painted onto the realistic body mesh. */
   skinTone?: string;
 }
-
-export const PROCEDURAL_MODEL_ID = "procedural";
 
 export const AVATAR_MODELS: AvatarModelOption[] = [
   {
@@ -150,14 +147,6 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     skinTone: "#c4836c",
   },
   {
-    id: "Female_Adult_06",
-    label: "Hijab",
-    realistic: true,
-    thumbnail: "/avatars/rocketbox/thumbs/Female_Adult_06.webp",
-    swayVolumeMl: 400,
-    skinTone: "#c4896d",
-  },
-  {
     id: "Female_Adult_15",
     label: "Blue blouse",
     realistic: true,
@@ -174,25 +163,12 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
     skinTone: "#dc9471",
   },
   {
-    id: "Male_Adult_04",
-    label: "Grey blazer",
-    realistic: true,
-    thumbnail: "/avatars/rocketbox/thumbs/Male_Adult_04.webp",
-    swayVolumeMl: 200,
-    skinTone: "#916041",
-  },
-  {
     id: "Male_Adult_08",
     label: "Blue shirt",
     realistic: true,
     thumbnail: "/avatars/rocketbox/thumbs/Male_Adult_08.webp",
     swayVolumeMl: 200,
     skinTone: "#c98e6e",
-  },
-  {
-    id: PROCEDURAL_MODEL_ID,
-    label: "Custom (procedural)",
-    realistic: false,
   },
 ];
 
@@ -218,7 +194,7 @@ function pickAllowed<T extends { id: string }>(options: readonly T[], value: unk
 export function normalizeAvatarConfig(raw: unknown): AvatarConfig {
   const input = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
-    model: pickAllowed(AVATAR_MODELS, input.model, DEFAULT_AVATAR.model ?? PROCEDURAL_MODEL_ID),
+    model: pickAllowed(AVATAR_MODELS, input.model, DEFAULT_AVATAR.model ?? "Female_Adult_08"),
     body: pickAllowed(BODY_PRESETS, input.body, DEFAULT_AVATAR.body),
     skin: pickAllowed(SKIN_TONES, input.skin, DEFAULT_AVATAR.skin),
     hairStyle: pickAllowed(HAIR_STYLES, input.hairStyle, DEFAULT_AVATAR.hairStyle),
@@ -236,11 +212,11 @@ export function bodyPreset(id: string): BodyPreset {
 }
 
 export function avatarModel(id: string | undefined): AvatarModelOption {
-  return AVATAR_MODELS.find((model) => model.id === id) ?? AVATAR_MODELS[AVATAR_MODELS.length - 1];
+  return AVATAR_MODELS.find((model) => model.id === id) ?? AVATAR_MODELS[0]!;
 }
 
 export function isRealisticModel(id: string | undefined): boolean {
-  return avatarModel(id).realistic;
+  return AVATAR_MODELS.some((model) => model.id === id && model.realistic);
 }
 
 export function colorHex(options: ColorOption[], id: string): string {
@@ -272,7 +248,7 @@ export interface AvatarClip {
   label: string;
   durationMs: number;
   loop: boolean;
-  /** Peak vertical bob in metres (procedural playback metadata). */
+  /** Peak vertical bob in metres (playback metadata). */
   bob: number;
   /** Peak lean forward/back in radians. */
   lean: number;
@@ -280,7 +256,7 @@ export interface AvatarClip {
   armSwingDeg: number;
 }
 
-/** Clip timings used by the procedural 3D animator and the 2D fallback card. */
+/** Clip timing metadata shared by the avatar cards and preview controls. */
 export const AVATAR_CLIPS: Record<AvatarClipId, AvatarClip> = {
   idle: { id: "idle", label: "Idle", durationMs: 3200, loop: true, bob: 0.006, lean: 0, armSwingDeg: 2 },
   thinking: { id: "thinking", label: "Thinking", durationMs: 1800, loop: true, bob: 0.004, lean: 0.05, armSwingDeg: 3 },
@@ -299,7 +275,7 @@ export const SEAT_LABELS: Record<Seat, string> = { 0: "Seat 1", 1: "Seat 2", 2: 
  * later without touching game logic. This describes the contract.
  */
 export interface AvatarRigAdapter {
-  readonly kind: "procedural" | "glb" | "vrm";
+  readonly kind: "glb" | "vrm";
   setClip(clip: AvatarClipId): void;
   dispose(): void;
 }

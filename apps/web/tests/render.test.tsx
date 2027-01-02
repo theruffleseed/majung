@@ -58,10 +58,10 @@ describe("web components render without a browser", () => {
     assert.match(realisticHtml, /<img/);
     assert.match(realisticHtml, /avatars\/rocketbox\/thumbs\/Female_Adult_08\.webp/);
 
-    const proceduralHtml = renderToString(
+    const unknownHtml = renderToString(
       <AvatarPreview avatar={{ ...DEFAULT_AVATAR, model: "procedural" }} height={120} />,
     );
-    assert.match(proceduralHtml, /<svg/);
+    assert.match(unknownHtml, /avatars\/rocketbox\/thumbs\/Female_Adult_08\.webp/);
 
     const handHtml = renderToString(
       <HandStrip tiles={["1d", "2d", "3d", "FEI", "E"]} canDiscard forbidden={[]} onDiscard={() => {}} />,
@@ -158,7 +158,9 @@ describe("web components render without a browser", () => {
     const html = renderToString(<AvatarOptions compact />);
     assert.match(html, />Character</);
     assert.match(html, /aria-label="Grey tee avatar"/);
-    assert.match(html, /aria-label="Custom \(procedural\) avatar"/);
+    assert.equal(html.includes("Hijab avatar"), false);
+    assert.equal(html.includes("Grey blazer avatar"), false);
+    assert.equal(html.includes("Custom (procedural)"), false);
     assert.equal(html.includes(">Body<"), false);
     assert.match(html, /aria-pressed="true"/);
   });
