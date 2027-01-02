@@ -143,7 +143,8 @@ export type VoiceReason =
   | "preempted"
   | "autoplay"
   | "unavailable"
-  | "no-cue";
+  | "no-cue"
+  | "placeholder";
 
 export interface VoicePlayResult {
   played: boolean;
@@ -156,6 +157,8 @@ export interface VoiceManagerOptions {
   now?: () => number;
   getSettings?: () => VoiceSettings;
   rng?: () => number;
+  /** Tests/tools may opt in to playing synthetic placeholder tones; production stays silent. */
+  allowPlaceholderAudio?: boolean;
 }
 
 const GLOBAL_COOLDOWN_MS = 140;
@@ -170,6 +173,7 @@ export class AvatarVoiceManager {
   private readonly now: () => number;
   private readonly getSettings: () => VoiceSettings;
   private readonly rng: () => number;
+  private readonly allowPlaceholderAudio: boolean;
   private readonly cache = new Map<string, VoiceAudioLike | null>();
   private readonly missing = new Set<string>();
   private readonly cooldownUntil = new Map<string, number>();
@@ -205,12 +209,21 @@ export class AvatarVoiceManager {
         };
       });
     this.rng = options.rng ?? Math.random;
+    this.allowPlaceholderAudio = options.allowPlaceholderAudio === true;
+  }
+
+  private playableFiles(): string[] {
+    return [
+      ...new Set(
+        ALL_VOICE_LINES.filter((line) => this.allowPlaceholderAudio || !line.placeholder).map((line) => line.file),
+      ),
+    ];
   }
 
   /** Creates/caches audio elements without playing them. Safe to call repeatedly. */
   preload(): void {
     if (this.disposed) return;
-    for (const file of ALL_VOICE_FILES) this.getAudio(file);
+    for (const file of this.playableFiles()) this.getAudio(file);
   }
 
   /**
@@ -305,6 +318,10 @@ export class AvatarVoiceManager {
     if (!lines || lines.length === 0) return { played: false, reason: "no-cue" };
     const pick = Math.min(lines.length - 1, Math.max(0, Math.floor(this.rng() * lines.length)));
     const entry = lines[pick]!;
+
+    if (entry.placeholder && !this.allowPlaceholderAudio) {
+      return { played: false, reason: "placeholder", line: entry };
+    }
 
     const { allowed, volume } = this.voiceAllowed();
     if (!allowed) return { played: false, reason: "muted", line: entry };

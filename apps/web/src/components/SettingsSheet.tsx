@@ -154,7 +154,7 @@ export function SettingsSheet() {
             <p className="mt-1 text-sm text-muted">Reduce motion is on, so expressive gestures stay still. Voice remains independent.</p>
           ) : null}
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            Voice clips are synthetic placeholder tones until recorded Mandarin voice lines are supplied.
+            Placeholder tone clips are muted until recorded Mandarin voice lines are supplied. Captions show the intended lines.
           </p>
         </div>
       </section>

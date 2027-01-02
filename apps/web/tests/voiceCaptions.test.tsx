@@ -53,9 +53,12 @@ describe("phase 10 voice captions", () => {
     ];
     const html = renderToString(<VoiceCaptionLayer captions={captions} viewer={0} />)
       .replace(/<!-- -->/g, "");
+    assert.match(html, /data-voice-caption-strip/);
     assert.match(html, /data-voice-caption/);
     assert.match(html, /pointer-events-none/);
     assert.match(html, /aria-live="polite"/);
+    assert.match(html, /min-h-\[30px\]/);
+    assert.equal(html.includes("absolute"), false, "caption strip must not overlay the table/avatars");
     assert.match(html, /lang="zh-Hans"/);
     assert.match(html, /诶？！我的牌！/);
     assert.match(html, /Eh\?! My tile!/);
@@ -63,13 +66,11 @@ describe("phase 10 voice captions", () => {
     assert.match(html, /Mahjong!/);
     assert.match(html, /data-seat="1"/);
     assert.match(html, /data-seat="2"/);
-    assert.match(html, /right-\[6%\]/);
-    assert.match(html, /left-\[6%\]/);
     assert.match(html, /data-placeholder="true"/);
 
-    // Viewer-relative positions flip left/right for another viewer seat.
-    const otherViewer = renderToString(<VoiceCaptionLayer captions={captions} viewer={1} />);
-    const rightCountForViewer1 = (otherViewer.match(/right-\[6%\]/g) ?? []).length;
-    assert.ok(rightCountForViewer1 >= 1);
+    // Empty captions still render the reserved strip so the table does not jump.
+    const empty = renderToString(<VoiceCaptionLayer captions={[]} viewer={0} />);
+    assert.match(empty, /data-voice-caption-strip/);
+    assert.equal(empty.includes("data-voice-caption="), false);
   });
 });

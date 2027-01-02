@@ -31,3 +31,8 @@ existing reaction pipeline.
 ## Implementation status
 
 Delivered in `lib/voiceCaptions.ts`, `components/VoiceCaptionLayer.tsx`, `lib/useAvatarReactions.ts`, `lib/avatarVoice.ts`, `lib/storage.ts`, `components/SettingsSheet.tsx`, `components/GameScreen.tsx`, `components/SoloClient.tsx`, `tests/voiceCaptions.test.tsx`, `tests/avatarVoice.test.ts`, `tests/helpers.test.ts` and documentation. All 63 web tests pass; no engine/server/rule changes.
+
+## Follow-up fix after live review
+
+- Moved `VoiceCaptionLayer` out of the 3D canvas overlay into a reserved non-overlapping caption strip between the HUD and table (GameScreen + SoloClient), updated tests to enforce no `absolute` positioning.
+- Synthetic placeholder WAVs are muted by default in `AvatarVoiceManager` (`reason: "placeholder"`) and excluded from preload/unlock; captions still display the intended Mandarin/translation. Tests opt in via `allowPlaceholderAudio` for playback mechanics.

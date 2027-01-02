@@ -302,6 +302,7 @@ export function SoloClient() {
               {use3d ? "Pinch/scroll to zoom · drag to pan" : "2D table · tap a tile twice to discard"}
             </span>
           </div>
+          <VoiceCaptionLayer captions={captions} viewer={HUMAN} />
           <div className="relative min-h-[280px] flex-1">
             {use3d ? (
               <TableBoundary
@@ -330,7 +331,6 @@ export function SoloClient() {
               </div>
             )}
             <ResultBanner game={view} viewer={HUMAN} labels={SOLO_LABELS} />
-            <VoiceCaptionLayer captions={captions} viewer={HUMAN} />
           </div>
           {game.phase === "ROUND_COMPLETED" && view.result ? (
             <div className="scroll-quiet mx-2 my-2 max-h-[55dvh] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink">

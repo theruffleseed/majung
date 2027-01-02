@@ -137,6 +137,7 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
         hint={discardHint}
         now={now}
       />
+      <VoiceCaptionLayer captions={captions} viewer={viewer} />
 
       <div className="relative min-h-[190px] flex-1 px-2 pb-1 sm:px-4">
         {use3d ? (
@@ -165,7 +166,6 @@ export function GameScreen({ snapshot, lobby, seat }: GameScreenProps) {
             nameOf={(seat) => lobby?.seats?.[seat]?.name ?? `Seat ${seat + 1}`}
           />
         ) : null}
-        <VoiceCaptionLayer captions={captions} viewer={viewer} />
         <ReactionLayer reactions={reactions} viewer={viewer} />
       </div>
 

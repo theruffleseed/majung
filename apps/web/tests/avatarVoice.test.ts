@@ -81,6 +81,7 @@ function manager(
     getSettings: () => state,
     now: () => now.value,
     rng,
+    allowPlaceholderAudio: true,
   });
   return { voice, state, now };
 }
@@ -188,6 +189,7 @@ describe("phase 8 Mandarin voice manifest and manager", () => {
         throw new Error("boom");
       },
       getSettings: () => ({ avatarVoice: true, voiceVolume: 1, ambientSounds: true }),
+      allowPlaceholderAudio: true,
     });
     assert.equal(throwing.play("laugh", "playful").reason, "missing");
 
@@ -195,6 +197,7 @@ describe("phase 8 Mandarin voice manifest and manager", () => {
     const blocked = new AvatarVoiceManager({
       createAudio: rejectPlay.createAudio,
       getSettings: () => ({ avatarVoice: true, voiceVolume: 1, ambientSounds: true }),
+      allowPlaceholderAudio: true,
     });
     // Async rejection is swallowed; synchronous return still reports attempted playback.
     const result = blocked.play("laugh", "playful");
@@ -221,6 +224,23 @@ describe("phase 8 Mandarin voice manifest and manager", () => {
     disabled.voice.stop();
     disabled.voice.dispose();
     assert.equal(disabled.voice.isUnlocked, true);
+  });
+
+  it("mutes synthetic placeholder tones by default while still returning the caption line", () => {
+    const audio = fakeAudioFactory();
+    const settings: VoiceSettings = { avatarVoice: true, voiceVolume: 0.8, ambientSounds: true };
+    const voice = new AvatarVoiceManager({
+      createAudio: audio.createAudio,
+      getSettings: () => settings,
+    });
+    voice.preload();
+    voice.unlock();
+    assert.equal(audio.created.length, 0);
+    const result = voice.play("victory", "playful");
+    assert.equal(result.played, false);
+    assert.equal(result.reason, "placeholder");
+    assert.ok(result.line?.text);
+    assert.equal(audio.created.length, 0);
   });
 
   it("loads a missing cue file lazily and never creates duplicate elements", () => {
