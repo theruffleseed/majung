@@ -1,6 +1,19 @@
 import type { GameEvent, Seat, TileKind } from "@maju-ng/mahjong-engine";
 import { relativeSeat } from "./gameText";
 import { TABLE_SURFACE_Y } from "./hand3d";
+import {
+  BONUS_RADIAL,
+  BONUS_TANGENT,
+  DISCARD_COLUMN_STEP,
+  DISCARD_COLUMNS,
+  DISCARD_ROW_STEP,
+  DISCARD_START_RADIAL,
+  HAND_ROW_RADIAL,
+  MELD_ROW_RADIAL,
+  localToWorld as squareLocalToWorld,
+  seatFrame as squareSeatFrame,
+  type SquareSeatFrame,
+} from "./tableLayout";
 
 export const WALL_CAPACITY = 40;
 
@@ -42,22 +55,14 @@ export function wallSlotPosition(index: number): [number, number, number] {
   return [slot.x, TABLE_SURFACE_Y + slot.layer * 0.07, slot.z];
 }
 
-export interface GlobalSeatFrame {
-  u: [number, number];
-  t: [number, number];
-  angle: number;
-}
+export type GlobalSeatFrame = SquareSeatFrame;
 
 export function seatFrame(rel: number): GlobalSeatFrame {
-  const angle = (rel * Math.PI * 2) / 3;
-  return { angle, u: [Math.sin(angle), Math.cos(angle)], t: [Math.cos(angle), -Math.sin(angle)] };
+  return squareSeatFrame(rel);
 }
 
 export function localToWorld(frame: GlobalSeatFrame, radial: number, tangent: number): [number, number] {
-  return [
-    frame.u[0] * radial + frame.t[0] * tangent,
-    frame.u[1] * radial + frame.t[1] * tangent,
-  ];
+  return squareLocalToWorld(frame, radial, tangent);
 }
 
 function seatAnchor(rel: number, radial: number, tangent: number, y: number): [number, number, number] {
@@ -66,23 +71,23 @@ function seatAnchor(rel: number, radial: number, tangent: number, y: number): [n
 }
 
 export function handAnchor(rel: number): [number, number, number] {
-  return seatAnchor(rel, 2.7, 0, TABLE_SURFACE_Y + 0.35);
+  return seatAnchor(rel, HAND_ROW_RADIAL, 0, TABLE_SURFACE_Y + 0.35);
 }
 
 export function meldAnchor(rel: number): [number, number, number] {
-  return seatAnchor(rel, 2.86, 0, TABLE_SURFACE_Y + 0.25);
+  return seatAnchor(rel, MELD_ROW_RADIAL, 0, TABLE_SURFACE_Y + 0.25);
 }
 
 export function bonusAnchor(rel: number): [number, number, number] {
-  return seatAnchor(rel, 2.35, 1.1, TABLE_SURFACE_Y + 0.45);
+  return seatAnchor(rel, BONUS_RADIAL, BONUS_TANGENT, TABLE_SURFACE_Y + 0.45);
 }
 
 export function discardSlotPosition(rel: number, discardIndex: number): [number, number, number] {
   const index = Math.max(0, discardIndex);
-  const col = index % 8;
-  const row = Math.floor(index / 8);
-  const tangent = (col - 3.5) * 0.45;
-  const radial = 2.18 - row * 0.5;
+  const col = index % DISCARD_COLUMNS;
+  const row = Math.floor(index / DISCARD_COLUMNS);
+  const tangent = (col - (DISCARD_COLUMNS - 1) / 2) * DISCARD_COLUMN_STEP;
+  const radial = DISCARD_START_RADIAL - row * DISCARD_ROW_STEP;
   return seatAnchor(rel, radial, tangent, TABLE_SURFACE_Y);
 }
 

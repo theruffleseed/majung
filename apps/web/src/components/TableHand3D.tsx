@@ -5,7 +5,6 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { TileKind } from "@maju-ng/shared-types";
 import {
-  arcPlacements,
   HAND_DISCARD_RADIUS,
   HAND_DRAG_THRESHOLD_PX,
   handInteractionReducer,
@@ -16,13 +15,21 @@ import {
   type HandInteractionAction,
   type VisualTile,
 } from "@/lib/hand3d";
+import {
+  HAND_ROW_RADIAL,
+  HAND_TILE_DEPTH,
+  HAND_TILE_WIDTH,
+  OPPONENT_HAND_RADIAL,
+  OPPONENT_HAND_TILE_DEPTH,
+  OPPONENT_HAND_TILE_WIDTH,
+  rowPlacements,
+  seatFrame,
+  type SquareSeatFrame,
+} from "@/lib/tableLayout";
 import { playHaptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { TableTile } from "./TableTile3D";
 
-const HAND_ARC_RADIUS = 2.7;
-const HAND_TILE_WIDTH = 0.3;
-const HAND_TILE_DEPTH = 0.44;
 const HAND_DRAG_PLANE_Y = TABLE_SURFACE_Y + 0.12;
 
 function useVisualHand(handNumber: number, tiles: TileKind[]): VisualTile[] {
@@ -99,7 +106,7 @@ export function ConcealedHand3D({
   );
 
   const placements = useMemo(
-    () => arcPlacements(visualTiles.length, 0, HAND_ARC_RADIUS, HAND_TILE_WIDTH),
+    () => rowPlacements(visualTiles.length, seatFrame(0), HAND_ROW_RADIAL, HAND_TILE_WIDTH),
     [visualTiles.length],
   );
   const placementById = useMemo(() => {
@@ -235,7 +242,7 @@ export function ConcealedHand3D({
       if (blocked || requestLockRef.current || interactionRef.current.phase === "pending") return;
       event.stopPropagation();
       const native = event.nativeEvent;
-      const placement = placementById.get(entry.id) ?? { x: 0, z: HAND_ARC_RADIUS, rotationY: 0 };
+      const placement = placementById.get(entry.id) ?? { x: 0, z: HAND_ROW_RADIAL, rotationY: 0 };
       const hit = pointerToPlane(native.clientX, native.clientY);
       if (controls) controls.enabled = false;
       dragRef.current = {
@@ -340,14 +347,14 @@ export function ConcealedHand3D({
 /** Opponent concealed hands use public hand counts only (never tile kinds). */
 export function OpponentHandBacks({
   handCount,
-  frameAngle,
+  frame,
 }: {
   handCount: number;
-  frameAngle: number;
+  frame: SquareSeatFrame;
 }) {
   const placements = useMemo(
-    () => arcPlacements(handCount, frameAngle, 3.0, 0.27),
-    [handCount, frameAngle],
+    () => rowPlacements(handCount, frame, OPPONENT_HAND_RADIAL, OPPONENT_HAND_TILE_WIDTH),
+    [handCount, frame],
   );
   if (handCount <= 0) return null;
   return (
@@ -357,8 +364,8 @@ export function OpponentHandBacks({
           key={index}
           position={[placement.x, TABLE_SURFACE_Y, placement.z]}
           rotationY={placement.rotationY}
-          width={0.27}
-          depth={0.38}
+          width={OPPONENT_HAND_TILE_WIDTH}
+          depth={OPPONENT_HAND_TILE_DEPTH}
           faceDown
         />
       ))}

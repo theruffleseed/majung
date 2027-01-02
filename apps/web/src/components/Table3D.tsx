@@ -14,12 +14,27 @@ import { ConcealedHand3D, OpponentHandBacks } from "./TableHand3D";
 import { TableSequence } from "./TableSequence3D";
 import { TableTile } from "./TableTile3D";
 import { TABLE_SURFACE_Y } from "@/lib/hand3d";
+import {
+  AVATAR_DISTANCE,
+  AVATAR_SCALE,
+  DISCARD_COLUMNS,
+  DISCARD_COLUMN_STEP,
+  DISCARD_ROW_STEP,
+  DISCARD_START_RADIAL,
+  DISCARD_TILE_DEPTH,
+  DISCARD_TILE_WIDTH,
+  HAND_TILE_DEPTH,
+  HAND_TILE_WIDTH,
+  MELD_ROW_RADIAL,
+  TABLE_HALF,
+  TABLE_OUTER_HALF,
+  localToWorld,
+  seatFrame,
+} from "@/lib/tableLayout";
 import { avatarClipForSeat } from "@/lib/presentation";
 import type { AvatarPerformanceCue } from "@/lib/avatarReactions";
 
-const TABLE_RADIUS = 3.18;
 const TABLE_TOP = TABLE_SURFACE_Y;
-const TWO_PI = Math.PI * 2;
 const TABLE_CAMERA_TARGET: [number, number, number] = [0, 0.7, -0.2];
 const EMPTY_PERFORMANCES: ReadonlyMap<Seat, AvatarPerformanceCue> = new Map();
 
@@ -56,24 +71,6 @@ export interface Table3DProps {
   performances?: ReadonlyMap<Seat, AvatarPerformanceCue>;
 }
 
-type Vec2 = [number, number];
-
-/** Local frame for a relative seat: u points outward from the table centre, t is tangent. */
-function seatFrame(rel: number): { u: Vec2; t: Vec2; angle: number } {
-  const angle = (rel * TWO_PI) / 3;
-  return {
-    angle,
-    u: [Math.sin(angle), Math.cos(angle)],
-    t: [Math.cos(angle), -Math.sin(angle)],
-  };
-}
-
-function localToWorld(frame: { u: Vec2; t: Vec2 }, radial: number, tangent: number): [number, number] {
-  return [
-    frame.u[0] * radial + frame.t[0] * tangent,
-    frame.u[1] * radial + frame.t[1] * tangent,
-  ];
-}
 
 /**
  * The viewer-relative seat frame puts the local player at +Z. Keep the camera
@@ -85,9 +82,17 @@ function CameraSetup() {
   useEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
     const portrait = size.width < size.height;
-    camera.position.set(0, 4.7, 6.1);
+    const aspect = size.height > 0 ? size.width / size.height : 1;
+    // Keep the wider square table and side avatars in frame on narrow/portrait canvases.
+    const pullBack = aspect < 1.22 ? Math.min(1.65, 1.22 / aspect) : 1;
+    const target: [number, number, number] = [0, 0.7, -0.2];
+    camera.position.set(
+      target[0],
+      target[1] + (4.7 - target[1]) * pullBack,
+      target[2] + (6.1 - target[2]) * pullBack,
+    );
     camera.fov = portrait ? 55 : 48;
-    camera.lookAt(0, 0.7, -0.2);
+    camera.lookAt(...target);
     camera.updateProjectionMatrix();
   }, [camera, size.width, size.height]);
   return null;
@@ -101,8 +106,8 @@ function TurnRing({ position, color = "#c9a227", reducedMotion }: { position: [n
     mesh.current.scale.set(pulse, pulse, 1);
   });
   return (
-    <mesh ref={mesh} position={[position[0], TABLE_TOP + 0.005, position[1]]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.46, 0.56, 36]} />
+    <mesh ref={mesh} position={[position[0], 0.02, position[1]]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[0.58, 0.7, 36]} />
       <meshBasicMaterial color={color} transparent opacity={0.9} side={THREE.DoubleSide} />
     </mesh>
   );
@@ -113,19 +118,22 @@ function MeldRow({
   frame,
 }: {
   melds: Meld[];
-  frame: { u: Vec2; t: Vec2; angle: number };
+  frame: ReturnType<typeof seatFrame>;
 }) {
   const placed = useMemo(() => {
     const out: Array<{ tile: TileKind; pos: [number, number, number]; down: boolean }> = [];
     if (melds.length === 0) return out;
-    const step = 0.33;
-    const meldGap = 0.22;
-    let cursor = -1.28;
+    const step = 0.3;
+    const meldGap = 0.16;
+    const totalWidth =
+      melds.reduce((sum, meld) => sum + meld.tiles.length * step, 0) +
+      Math.max(0, melds.length - 1) * meldGap;
+    let cursor = -totalWidth / 2 + step / 2;
     for (const meld of melds) {
       const tiles = meld.tiles;
       for (let i = 0; i < tiles.length; i++) {
         const tangent = cursor + i * step;
-        const [x, z] = localToWorld(frame, 2.86, tangent);
+        const [x, z] = localToWorld(frame, MELD_ROW_RADIAL, tangent);
         out.push({
           tile: tiles[i],
           pos: [x, TABLE_TOP, z],
@@ -160,16 +168,16 @@ function DiscardPile({
   highlightLast,
 }: {
   discards: TileKind[];
-  frame: { u: Vec2; t: Vec2; angle: number };
+  frame: ReturnType<typeof seatFrame>;
   highlightLast: boolean;
 }) {
   return (
     <group>
       {discards.map((tile, index) => {
-        const col = index % 8;
-        const row = Math.floor(index / 8);
-        const tangent = (col - 3.5) * 0.45;
-        const radial = 2.18 - row * 0.5;
+        const col = index % DISCARD_COLUMNS;
+        const row = Math.floor(index / DISCARD_COLUMNS);
+        const tangent = (col - (DISCARD_COLUMNS - 1) / 2) * DISCARD_COLUMN_STEP;
+        const radial = DISCARD_START_RADIAL - row * DISCARD_ROW_STEP;
         const [x, z] = localToWorld(frame, radial, tangent);
         return (
           <TableTile
@@ -177,8 +185,8 @@ function DiscardPile({
             kind={tile}
             position={[x, TABLE_TOP, z]}
             rotationY={frame.angle}
-            width={0.42}
-            depth={0.58}
+            width={DISCARD_TILE_WIDTH}
+            depth={DISCARD_TILE_DEPTH}
             lifted={highlightLast && index === discards.length - 1}
           />
         );
@@ -235,19 +243,27 @@ function Scene({
       <directionalLight position={[5, 4.5, 2]} intensity={0.6} color="#b9ddd5" />
       <directionalLight position={[0, 4.5, -5.5]} intensity={0.55} color="#f3d6b8" />
 
-      {/* Table */}
-      <mesh position={[0, -0.06, 0]}>
-        <cylinderGeometry args={[3.42, 3.42, 0.26, 48]} />
+      {/* Square mahjong table: wooden frame with inset felt top and square border accent. */}
+      <mesh position={[0, -0.03, 0]}>
+        <boxGeometry args={[TABLE_OUTER_HALF * 2, 0.24, TABLE_OUTER_HALF * 2]} />
         <meshStandardMaterial color="#4b382b" roughness={0.85} />
       </mesh>
-      <mesh position={[0, 0.04, 0]}>
-        <cylinderGeometry args={[TABLE_RADIUS, TABLE_RADIUS, 0.1, 48]} />
+      <mesh position={[0, 0.10, 0]}>
+        <boxGeometry args={[TABLE_HALF * 2, 0.14, TABLE_HALF * 2]} />
         <meshStandardMaterial color="#1f5a52" roughness={0.95} />
       </mesh>
-      <mesh position={[0, 0.092, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[3.02, 3.08, 48]} />
-        <meshBasicMaterial color="#3d8a7e" transparent opacity={0.7} />
-      </mesh>
+      {([-1, 1] as const).map((sign) => (
+        <group key={sign}>
+          <mesh position={[sign * (TABLE_HALF - 0.1), 0.172, 0]}>
+            <boxGeometry args={[0.055, 0.006, TABLE_HALF * 2 - 0.16]} />
+            <meshBasicMaterial color="#3d8a7e" transparent opacity={0.72} />
+          </mesh>
+          <mesh position={[0, 0.172, sign * (TABLE_HALF - 0.1)]}>
+            <boxGeometry args={[TABLE_HALF * 2 - 0.16, 0.006, 0.055]} />
+            <meshBasicMaterial color="#3d8a7e" transparent opacity={0.72} />
+          </mesh>
+        </group>
+      ))}
 
       <TableSequence game={game} viewer={viewer} resetKey={sequenceResetKey} />
 
@@ -266,7 +282,7 @@ function Scene({
             />
             <MeldRow melds={player.melds} frame={frame} />
             {seat !== viewer ? (
-              <OpponentHandBacks handCount={player.handCount} frameAngle={frame.angle} />
+              <OpponentHandBacks handCount={player.handCount} frame={frame} />
             ) : null}
           </group>
         );
@@ -295,7 +311,7 @@ function Scene({
         const avatar: AvatarConfig =
           member?.avatar ??
           (soloBots ? { ...profile.avatar, model: "Female_Adult_08" } : { ...profile.avatar });
-        const [x, z] = localToWorld(frame, 3.72, 0);
+        const [x, z] = localToWorld(frame, AVATAR_DISTANCE, 0);
         // Every avatar faces inward toward the table, including the viewer.
         const connected = member?.connected ?? true;
 
@@ -313,7 +329,12 @@ function Scene({
 
         return (
           <group key={seat}>
-            <group position={[x, 0, z]} rotation={[0, frame.angle + Math.PI, 0]} visible={connected}>
+            <group
+              position={[x, 0, z]}
+              rotation={[0, frame.angle + Math.PI, 0]}
+              scale={[AVATAR_SCALE, AVATAR_SCALE, AVATAR_SCALE]}
+              visible={connected}
+            >
               <Avatar3D
                 avatar={avatar}
                 clip={clip}
@@ -408,7 +429,7 @@ export default function Table3D({
           enableDamping
           dampingFactor={0.1}
           minDistance={1.4}
-          maxDistance={10}
+          maxDistance={14}
           onChange={() => clampViewTarget(controlsRef.current)}
         />
       </Canvas>

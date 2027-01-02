@@ -68,9 +68,18 @@ through `normalizeAvatarConfig`.
   pinch (touch) or scroll (mouse) to zoom, with the pan target radius and vertical angles
   clamped so the avatar cannot be lost off-screen. When a realistic model is selected the live preview
   updates immediately and the physics layer can be checked before entering a game.
-- Seats face the centre table: the local player sits at the bottom, the next seat is on the right
-  and the previous seat is on the left, matching the 2D HUD positions. Turn order runs right
-  (next) then left (previous) then back to the viewer.
+- The 3D table is a **square** mahjong table. Seats occupy three cardinal sides: the local player
+  at the bottom (+Z), the next seat on the right (+X), the previous seat on the left (-X); the top
+  (-Z) side stays empty. Hands/discards/melds run along straight square sides rather than circular
+  arcs, and the camera pulls back responsively on narrow/portrait canvases so both side avatars
+  stay framed.
+- Avatars are enlarged (`AVATAR_SCALE = 1.7`) relative to the 4.9-unit square table and placed
+  beyond the table edge (`AVATAR_SIDE_OFFSET = 0.62`), keeping their bodies/chests clear of and
+  above the tabletop (chest height stays well above `TABLE_SURFACE_Y`). Seats face the centre
+  table; turn order still runs right (next) then left (previous) then back to the viewer.
+- Layout constants and pure placement helpers live in `apps/web/src/lib/tableLayout.ts`
+  (`TABLE_HALF`, `AVATAR_DISTANCE`, `rowPlacements`, etc.) and are shared by `Table3D`,
+  `TableHand3D` and `tableSequence`.
 - Quality settings scale device pixel ratio, antialiasing and LOD for phones. A WebGL probe falls
   back to the 2D table automatically; the player can also force 2D in settings.
 
