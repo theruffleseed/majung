@@ -1,6 +1,6 @@
 # Physical Table UX — Implementation Plan
 
-**Status:** Phase 0 prepared; Phase 1 not started.  
+**Status:** Phase 0 complete; Phase 1 foundation implemented. Real-device acceptance still pending.  
 **Confirmed direction:** physical tile interaction, seat-perspective camera, integrated 3D local hand.
 
 ## 1. Scope and invariants
@@ -84,8 +84,14 @@ Names are guidance, not a mandate. Prefer small extractions over a wholesale sce
 - [ ] Confirm baseline phone/browser devices for performance sign-off.
 
 ### Phase 1 — Seat-perspective foundation
-Extract viewer-relative seat mapping and camera; position local seat front and opponents left/right; reposition avatars, meld/discard regions and centre. Keep current hand strip and 2D fallback temporarily.  
-**Acceptance:** each viewer sees themselves front; all seats/centre readable; server seats and game state unchanged.
+- [x] Reuse the existing viewer-relative seat mapping for all table zones.
+- [x] Move the camera onto the viewer's +Z seat axis; use responsive portrait/landscape framing.
+- [x] Centre the local avatar on the front seat and orient all avatars inward toward the table.
+- [x] Keep the current hand strip, ActionBar, and 2D fallback unchanged.
+- [ ] Verify all three viewer seats on iOS Safari and Android Chrome in portrait and landscape.
+- [ ] Confirm framing/readability on agreed baseline phones.
+**Implementation commit:** `b436d64538eef555e98af27b4e82a9e1fdabf6ed`.  
+**Acceptance:** code now uses viewer-relative presentation only; device/readability sign-off remains pending.
 
 ### Phase 2 — Physical tiles and integrated hand
 Add stable client-only visual IDs and reconciliation tests; render local hand in 3D and opponent backs from public counts; implement select/lift/drag/target/pending/rejection/cancel.  
