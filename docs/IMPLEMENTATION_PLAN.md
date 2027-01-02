@@ -126,4 +126,5 @@ Phases are ordered so each one leaves a testable artefact. Status is updated as 
 - [x] Body proportion deformation, skin/undertone/eye/lip/texture masking, hair colour/highlights, modular painted outfits, procedural bone-attached accessories.
 - [x] Multiplayer lobby sync via normalised profile payloads; saved outfit/profile persistence.
 - [x] Tests: avatar-system 11, web 70, game-server 24, shared-types 4; workspace typecheck and web production build; Chromium desktop/mobile interactive checks.
+- [x] Visual-quality overhaul: restored original high-quality Rocketbox presets, recolour-only mask pipeline for skin/hair/fabric, body presets deform the original clothed skinned mesh, 3/4 view, full-body framing and contact shadow; diagnostic report in `docs/CHARACTER_QUALITY_DIAGNOSIS.md`.
 - [ ] Authored facial-shape blend shapes, modular rigged hairstyles and separate skinned garment meshes for future asset phase.

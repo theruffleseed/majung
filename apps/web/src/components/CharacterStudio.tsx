@@ -436,6 +436,7 @@ export function CharacterStudio({ initial, onSave, onCancel, embedded = false }:
                 {(
                   [
                     { id: "front", label: "Front" },
+                    { id: "threeQuarter", label: "¾" },
                     { id: "side", label: "Side" },
                     { id: "back", label: "Rear" },
                   ] as Array<{ id: AvatarCameraViewName; label: string }>
@@ -453,19 +454,19 @@ export function CharacterStudio({ initial, onSave, onCancel, embedded = false }:
               </div>
               <span className="hidden rounded-full bg-black/45 px-2.5 py-1 text-[10px] text-white sm:inline">Drag · pinch / scroll to zoom</span>
             </div>
-            <div className="absolute inset-x-2 bottom-2 z-30 flex flex-wrap items-center justify-center gap-1 rounded-xl bg-white/80 p-1 shadow-sm backdrop-blur" role="group" aria-label="Preview motion">
-              {MOTION_OPTIONS.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  className="chip !min-h-8 !px-2.5 !text-[11px]"
-                  aria-pressed={motion === option.id}
-                  onClick={() => previewMotion(option.id)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-1 rounded-xl border border-line bg-surface p-1" role="group" aria-label="Preview motion">
+            {MOTION_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className="chip !min-h-8 !px-2.5 !text-[11px]"
+                aria-pressed={motion === option.id}
+                onClick={() => previewMotion(option.id)}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
             <span>
@@ -608,7 +609,7 @@ export function CharacterStudio({ initial, onSave, onCancel, embedded = false }:
               <>
                 <StudioDetails title="Face shape & proportions">
                   <p className="text-xs leading-relaxed text-muted">
-                    The shipped Rocketbox heads expose 67 ARKit expression/viseme blendshapes but no permanent facial-shape morphs (jaw, cheekbone, eye size/spacing, nose bridge/width or lip shape). Those sliders are intentionally omitted rather than faking deformation. New authored face blend shapes or a parametric face mesh are required for that phase.
+                    The original high-detail Rocketbox head now renders with its authored face geometry, skin texture and 67 ARKit expression/viseme blendshapes. Permanent facial-shape morphs (jaw, cheekbone, eye spacing, nose bridge or lip shape) are not present in these assets; those sliders remain omitted rather than faking deformation. New authored face blend shapes are required for that feature.
                   </p>
                 </StudioDetails>
                 <StudioDetails title="Eyes">
@@ -681,7 +682,7 @@ export function CharacterStudio({ initial, onSave, onCancel, embedded = false }:
                     </div>
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-muted">
-                    Skin tone re-tints the clean photographic skin map channel-wise, preserving shading, pores and normal detail rather than applying a flat overlay.
+                    Skin tone re-tints the original high-resolution photographic skin maps channel-wise, preserving shading, pores and normal detail rather than applying a flat overlay.
                   </p>
                 </StudioDetails>
               </>
@@ -703,12 +704,12 @@ export function CharacterStudio({ initial, onSave, onCancel, embedded = false }:
                     Highlight / two-tone colours blend into brighter hair strands while keeping the original strand texture.
                   </p>
                 </StudioDetails>
-                <StudioDetails title="Hairstyles">
+                <StudioDetails title="Hairstyle geometry">
                   <p className="rounded-lg bg-paper px-3 py-2 text-xs leading-relaxed text-muted">
                     {HAIR_STYLE_CAPABILITY.note}
                   </p>
-                  <p className="mt-2 text-xs text-muted">
-                    Current baked style: <span className="font-medium text-ink">{hair.style === "crop" ? "Cropped" : hair.style}</span>. Hair accessories are available in the Accessories tab.
+                  <p className="mt-2 text-xs leading-relaxed text-muted">
+                    Each Rocketbox character now uses its original high-resolution hair geometry, strand texture and alpha hair cards. Recolouring preserves those strand details; additional modular styles require new rigged hair meshes and are intentionally not faked.
                   </p>
                 </StudioDetails>
               </>
@@ -716,44 +717,15 @@ export function CharacterStudio({ initial, onSave, onCancel, embedded = false }:
 
             {category === "clothing" || category === "swimwear" || category === "underwear" ? (
               <>
-                {category === "clothing" ? (
-                  <div className="flex gap-1.5" role="group" aria-label="Clothing collection">
-                    {OUTFIT_CATEGORIES.filter((item) => item.id === "everyday" || item.id === "sportswear").map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className="chip !min-h-9"
-                        aria-pressed={viewCategory === item.id}
-                        onClick={() => setOutfitView(item.id)}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                <StudioDetails title={category === "clothing" ? "Tops & one-pieces" : "Top"}>
-                  <ChoiceChips
-                    label="Top"
-                    options={tops.map((option) => ({ id: option.id, label: option.label }))}
-                    value={selectedTop?.id ?? outlineFallback(outfit.top)}
-                    onChange={(id) => updateOutfit({ category: viewCategory, top: id })}
-                  />
-                </StudioDetails>
-                {selectedTop?.complete ? (
-                  <p className="rounded-lg bg-paper px-3 py-2 text-xs text-muted">
-                    {selectedTop.label} is a complete outfit; bottom colour follows the top colour selector.
+                <StudioDetails title="Fitted base outfit">
+                  <p className="rounded-lg bg-paper px-3 py-2 text-xs leading-relaxed text-muted">
+                    {model.id === "Male_Adult_08" ? "Original fitted shirt and trousers" : "Original fitted T-shirt and jeans"}.
+                    The garment is part of the original high-quality skinned Rocketbox body mesh, so it follows body proportions and
+                    animation with no clipping, detached straps or penetration. Modular garment meshes are paused while replacement assets
+                    are produced; fabric colours below recolour the fitted garment maps while preserving weave, stitching and crease detail.
                   </p>
-                ) : (
-                  <StudioDetails title="Bottoms">
-                    <ChoiceChips
-                      label="Bottom"
-                      options={bottoms.map((option) => ({ id: option.id, label: option.label }))}
-                      value={selectedBottom?.id ?? outlineFallback(outfit.bottom)}
-                      onChange={(id) => updateOutfit({ category: viewCategory, bottom: id })}
-                    />
-                  </StudioDetails>
-                )}
-                <StudioDetails title="Colours">
+                </StudioDetails>
+                <StudioDetails title="Fabric colours">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <SwatchRow legend="Top colour" options={TOP_COLORS} value={outfit.topColor} onChange={(id) => updateOutfit({ topColor: id })} />
                     <SwatchRow legend="Bottom colour" options={BOTTOM_COLORS} value={outfit.bottomColor} onChange={(id) => updateOutfit({ bottomColor: id })} />
@@ -825,11 +797,7 @@ export function CharacterStudio({ initial, onSave, onCancel, embedded = false }:
                       ))}
                     </ul>
                   )}
-                  {categoryOptions.length === 0 ? null : null}
                 </StudioDetails>
-                <p className="text-xs leading-relaxed text-muted">
-                  Garments are painted directly on the continuous skinned body surface, so they conform to body proportion sliders and animations without mesh clipping, body penetration or neck/limb seam gaps.
-                </p>
               </>
             ) : null}
 

@@ -13,7 +13,7 @@ import { Avatar3D } from "./Avatar3D";
 import { AvatarPreview } from "./AvatarPreview";
 import { StudioEnvironment } from "./StudioEnvironment";
 
-export type AvatarCameraViewName = "front" | "side" | "back";
+export type AvatarCameraViewName = "front" | "threeQuarter" | "side" | "back";
 
 export interface AvatarCameraView {
   name: AvatarCameraViewName;
@@ -86,6 +86,7 @@ function CameraViewSync({ view }: { view?: AvatarCameraView }) {
     const target = new THREE.Vector3(0, 0.02, 0);
     const distance = 3.25;
     if (view.name === "front") camera.position.set(0, 0.05, distance);
+    else if (view.name === "threeQuarter") camera.position.set(1.95, 0.16, 2.55);
     else if (view.name === "side") camera.position.set(distance, 0.05, 0);
     else camera.position.set(0, 0.05, -distance);
     camera.lookAt(target);
@@ -204,7 +205,11 @@ export function AvatarPreview3D({ avatar, clip = "idle", onReady, performance, s
           <directionalLight position={[-2.4, 3.6, 3.2]} intensity={2.35} color="#fff0dc" />
           <directionalLight position={[2.8, 1.5, 2.2]} intensity={0.55} color="#d6e9f0" />
           <directionalLight position={[0.4, 2.6, -3.2]} intensity={1.15} color="#ffe3c8" />
-          <group position={[0, -0.85, 0]}>
+          <mesh position={[0, -0.829, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.42, 40]} />
+            <meshBasicMaterial color="#4f4638" transparent opacity={0.12} depthWrite={false} />
+          </mesh>
+          <group position={[0, -0.83, 0]}>
             <Avatar3D
               avatar={avatar}
               clip={clip}

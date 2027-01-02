@@ -76,3 +76,8 @@ Implemented end-to-end on `feat/physical-table-ux-phase-0`:
 - Production web build (`next build --webpack`) passed.
 - Chromium/Xvfb visual check: desktop Character Studio, mobile portrait layout, accessory preview, body/skin/hair/outfit changes, randomise and Save flow with persisted v2 profile; no console/page errors. Mobile interactive smoke selected presets, hair colour, accessories, randomised and saved successfully.
 - Performance: model/geometry is loaded once per session; body sliders only recompute vertex arrays (no texture repaint/model reload); generated textures are 1024px (512 on low detail) and disposed on look/unmount; semantic head masks are loaded once and cached per gender.
+
+
+## Visual quality overhaul follow-up
+
+The original texture-stripped `Outfit_Female/Male` base was found unsuitable for final visual quality (helmet-like baked hairline, split head/body gaps, painted-garment seam artefacts and thin proportions). The renderer was corrected to use the original high-quality Rocketbox presets with recolour-only photographic masks, original hair geometry/cards and original fitted clothing; body presets deform the original clothed mesh. See `docs/CHARACTER_QUALITY_DIAGNOSIS.md` and the rendered checks in `docs/screenshots/character-quality/`. Modular hairstyle/garment geometry remains explicitly deferred pending replacement assets.
