@@ -29,9 +29,13 @@ export const DEFAULT_TURN_SECONDS = 25;
 export const DEFAULT_NEXT_HAND_SECONDS = 12;
 export const TURN_SECOND_OPTIONS = [15, 25, 40] as const;
 
+export type AvatarPersonality = "playful" | "tsundere" | "elegant";
+
 export interface AvatarConfig {
   /** Mesh model id from @maju-ng/avatar-system (self-hosted realistic preset). */
   model?: string;
+  /** Expressive personality profile used for reactions and voice delivery. */
+  personality?: AvatarPersonality;
   /** Legacy styling metadata retained for profile compatibility. */
   body: string;
   skin: string;

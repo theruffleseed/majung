@@ -3,7 +3,8 @@
  * (rendering). All avatars are stylised adults built from primitives; there are
  * no paid avatar APIs, no downloaded character assets and no external textures.
  */
-import type { AvatarConfig, Seat } from "@maju-ng/shared-types";
+import type { AvatarConfig, AvatarPersonality, Seat } from "@maju-ng/shared-types";
+export type { AvatarPersonality };
 
 export interface ColorOption {
   id: string;
@@ -140,8 +141,19 @@ export const AVATAR_MODELS: AvatarModelOption[] = [
   },
 ];
 
+export const AVATAR_PERSONALITIES: Array<{
+  id: AvatarPersonality;
+  label: string;
+  description: string;
+}> = [
+  { id: "playful", label: "Playful", description: "Laughs often, teases and gives big reactions." },
+  { id: "tsundere", label: "Tsundere", description: "Pouts, gets flustered and hates losing." },
+  { id: "elegant", label: "Elegant", description: "Calm, refined and quietly confident." },
+];
+
 export const DEFAULT_AVATAR: AvatarConfig = {
   model: "Female_Adult_08",
+  personality: "playful",
   body: "average",
   skin: "tan",
   hairStyle: "short",
@@ -163,6 +175,7 @@ export function normalizeAvatarConfig(raw: unknown): AvatarConfig {
   const input = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
     model: pickAllowed(AVATAR_MODELS, input.model, DEFAULT_AVATAR.model ?? "Female_Adult_08"),
+    personality: pickAllowed(AVATAR_PERSONALITIES, input.personality, DEFAULT_AVATAR.personality ?? "playful") as AvatarPersonality,
     body: pickAllowed(BODY_PRESETS, input.body, DEFAULT_AVATAR.body),
     skin: pickAllowed(SKIN_TONES, input.skin, DEFAULT_AVATAR.skin),
     hairStyle: pickAllowed(HAIR_STYLES, input.hairStyle, DEFAULT_AVATAR.hairStyle),

@@ -4,6 +4,7 @@ import {
   ACCESSORIES,
   AVATAR_CLIPS,
   AVATAR_MODELS,
+  AVATAR_PERSONALITIES,
   BODY_PRESETS,
   DEFAULT_AVATAR,
   HATS,
@@ -50,6 +51,10 @@ describe("avatar system", () => {
     for (const model of AVATAR_MODELS) {
       assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, model: model.id }).model, model.id);
     }
+    for (const personality of AVATAR_PERSONALITIES) {
+      assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, personality: personality.id }).personality, personality.id);
+    }
+    assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, personality: "chaos" }).personality, "playful");
   });
 
   it("defaults to a realistic Rocketbox model and migrates legacy profiles", () => {

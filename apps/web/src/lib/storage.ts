@@ -15,12 +15,18 @@ export interface Profile {
 export type TableMode = "3d" | "2d";
 export type Quality = "low" | "medium" | "high";
 export type PhysicsCondition = "none" | "bra" | "sports" | "bikini";
+export type ReactionFrequency = "low" | "normal" | "high";
 
 export interface LocalSettings {
   tableMode: TableMode;
   quality: Quality;
   sound: boolean;
   haptics: boolean;
+  avatarAnimations: boolean;
+  avatarVoice: boolean;
+  voiceVolume: number;
+  reactionFrequency: ReactionFrequency;
+  ambientSounds: boolean;
   reducedMotion: boolean;
   adultConfirmed: boolean;
   adultPhysics: boolean;
@@ -51,6 +57,11 @@ export const DEFAULT_SETTINGS: LocalSettings = {
   quality: "medium",
   sound: true,
   haptics: true,
+  avatarAnimations: true,
+  avatarVoice: true,
+  voiceVolume: 0.7,
+  reactionFrequency: "normal",
+  ambientSounds: true,
   reducedMotion: false,
   adultConfirmed: false,
   adultPhysics: false,
@@ -165,6 +176,14 @@ export function loadSettings(): LocalSettings {
     quality,
     sound: raw.sound !== false,
     haptics: raw.haptics !== false,
+    avatarAnimations: raw.avatarAnimations !== false,
+    avatarVoice: raw.avatarVoice !== false,
+    voiceVolume: clamp(raw.voiceVolume, 0, 1, DEFAULT_SETTINGS.voiceVolume),
+    reactionFrequency:
+      raw.reactionFrequency === "low" || raw.reactionFrequency === "high"
+        ? raw.reactionFrequency
+        : "normal",
+    ambientSounds: raw.ambientSounds !== false,
     reducedMotion: raw.reducedMotion === true,
     adultConfirmed,
     // Physics can never be on unless the adult confirmation is also stored.

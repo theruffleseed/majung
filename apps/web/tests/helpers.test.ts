@@ -190,6 +190,31 @@ test("storage: settings default safely and adult physics needs confirmation", ()
     assert.equal(sanitized.physicsCondition, "none");
     assert.equal(sanitized.adultConfirmed, false);
     assert.equal(sanitized.adultPhysics, false);
+
+    // Phase 8 expressive avatar settings persist independently and clamp safely.
+    assert.equal(defaults.avatarAnimations, true);
+    assert.equal(defaults.avatarVoice, true);
+    assert.equal(defaults.voiceVolume, 0.7);
+    assert.equal(defaults.reactionFrequency, "normal");
+    assert.equal(defaults.ambientSounds, true);
+    saveSettings({
+      ...DEFAULT_SETTINGS,
+      avatarAnimations: false,
+      avatarVoice: false,
+      voiceVolume: 9,
+      reactionFrequency: "extreme" as never,
+      ambientSounds: false,
+    });
+    const expressive = loadSettings();
+    assert.equal(expressive.avatarAnimations, false);
+    assert.equal(expressive.avatarVoice, false);
+    assert.equal(expressive.voiceVolume, 1);
+    assert.equal(expressive.reactionFrequency, "normal");
+    assert.equal(expressive.ambientSounds, false);
+    memory.set("majung.settings.v1", JSON.stringify({ voiceVolume: "loud", reactionFrequency: "high" }));
+    const clamped = loadSettings();
+    assert.equal(clamped.voiceVolume, 0.7);
+    assert.equal(clamped.reactionFrequency, "high");
   } finally {
     removeWindow();
   }
