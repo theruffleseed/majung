@@ -130,8 +130,9 @@ production deployment on cPanel is documented in [`docs/DEPLOYMENT_CPANEL.md`](d
 ## Avatars
 
 The default avatar presets are realistic, self-hosted human GLBs from the Microsoft Rocketbox
-library (MIT), converted by `rocketbox-threejs` (MIT). Players can switch between six ready-made
-characters. Avatars animate through shared Rocketbox clips (idle, listen/thinking, talk, wave).
+library (MIT), converted by `rocketbox-threejs` (MIT). Players can switch between two ready-made
+characters (Grey tee and Blue shirt). Avatars animate through shared Rocketbox clips (idle,
+listen/thinking, talk, wave).
 
 ## Optional adult physics
 

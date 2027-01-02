@@ -58,7 +58,19 @@ describe("avatar system", () => {
     assert.equal(isRealisticModel("procedural"), false);
     assert.equal(isRealisticModel("unknown"), false);
     assert.equal(avatarModel("unknown").id, "Female_Adult_08");
-    for (const removed of ["Female_Adult_06", "Male_Adult_04", "procedural"]) {
+    assert.deepEqual(
+      AVATAR_MODELS.map((model) => model.id),
+      ["Female_Adult_08", "Male_Adult_08"],
+    );
+    for (const removed of [
+      "Female_Adult_01",
+      "Female_Adult_03",
+      "Female_Adult_06",
+      "Female_Adult_15",
+      "Female_Adult_17",
+      "Male_Adult_04",
+      "procedural",
+    ]) {
       assert.equal(AVATAR_MODELS.some((model) => model.id === removed), false);
       assert.equal(normalizeAvatarConfig({ ...DEFAULT_AVATAR, model: removed }).model, "Female_Adult_08");
     }

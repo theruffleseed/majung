@@ -31,15 +31,15 @@ interface AvatarConfig {
 
 Each preset is a complete ready-made look, so the editor only offers the character picker. The
 styling fields remain in the normalised config for backward compatibility with saved profiles but
-are no longer editable. Profiles saved with a removed model id (`Female_Adult_06`, `Male_Adult_04`
-or `procedural`) or before `model` existed migrate to `Female_Adult_08` through
-`normalizeAvatarConfig`.
+are no longer editable. Profiles saved with a removed model id (including the old `Female_Adult_01`, `03`, `06`, `15`,
+`17`, `Male_Adult_04` or `procedural`) or before `model` existed migrate to `Female_Adult_08`
+through `normalizeAvatarConfig`.
 
 `packages/avatar-system` exports:
 
-- `AVATAR_MODELS`: the six realistic presets (`Female_Adult_01`, `03`, `08`, `15`, `17`,
-  `Male_Adult_08`), each with a label, thumbnail path, the NatuPy one-breast volume and skin tone
-  used by the optional local adult layer.
+- `AVATAR_MODELS`: the two realistic presets (`Female_Adult_08` Grey tee and `Male_Adult_08` Blue
+  shirt), each with a label, thumbnail path, the NatuPy one-breast volume and skin tone used by the
+  optional local adult layer.
 - Legacy styling tables (`BODY_PRESETS`, colour options), `DEFAULT_AVATAR`, `avatarModel(id)`,
   `isRealisticModel(id)`, `avatarPalette(config)` and `AVATAR_CLIPS` metadata (`idle`, `thinking`,
   `draw`, `discard`, `win`, `lose`, `react`).
@@ -62,7 +62,7 @@ or `procedural`) or before `model` existed migrate to `Female_Adult_08` through
   `LiveAvatarPreview` mounts the live R3F studio preview with the same thumbnail as an accessible
   fallback, so it works before hydration and without WebGL.
 - The avatar editor (`/avatar`) and the in-lobby avatar sheet share `AvatarOptions`: a character
-  picker with the six realistic thumbnails, the live 3D studio preview, and Idle / React / Win
+  picker with the two realistic thumbnails, the live 3D studio preview, and Idle / React / Win
   preview controls. The studio preview uses `OrbitControls`:
   drag to rotate around the avatar, drag with two fingers (or right mouse button) to pan,
   pinch (touch) or scroll (mouse) to zoom, with the pan target radius and vertical angles
@@ -116,7 +116,9 @@ or `procedural`) or before `model` existed migrate to `Female_Adult_08` through
   are never shown on other players' avatars. Confirming 18+ and enabling the physics layer are
   required before any outfit preview appears; turning physics off restores the original outfit.
 - For realistic avatars the outfit layer swaps in the complete skinned sports model derived from
-  Rocketbox `Sports_Female_01` / `Sports_Male_01` (same rig and bone positions as the presets).
+  Rocketbox `Sports_Female_01` / `Sports_Male_01` (same rig and bone positions as the two
+  presets). That is why the picker keeps one female and one male character rather than several
+  presets that would all resolve to the same outfit base.
   Both the body and its original head are kept together so the neck and collar share one
   continuous skinned surface and one matched photographic skin tone, with no head-swap seam,
   filler patch or gap at the shoulders and chest. Its 2048px body skin colour and matching head

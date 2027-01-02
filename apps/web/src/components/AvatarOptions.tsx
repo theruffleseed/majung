@@ -59,7 +59,7 @@ export function AvatarOptions({ compact = false, clip = "idle" }: { compact?: bo
           </h2>
           <p className="text-xs text-muted">Choose a character.</p>
         </div>
-        <div className={`mt-2 grid gap-2 ${compact ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6"}`}>
+        <div className="mt-2 grid grid-cols-2 gap-2">
           {AVATAR_MODELS.map((model) => {
             const active = activeModel === model.id;
             return (

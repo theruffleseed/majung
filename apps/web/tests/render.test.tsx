@@ -158,6 +158,11 @@ describe("web components render without a browser", () => {
     const html = renderToString(<AvatarOptions compact />);
     assert.match(html, />Character</);
     assert.match(html, /aria-label="Grey tee avatar"/);
+    assert.match(html, /aria-label="Blue shirt avatar"/);
+    assert.equal(html.includes("Pink shirt avatar"), false);
+    assert.equal(html.includes("Purple top avatar"), false);
+    assert.equal(html.includes("Blue blouse avatar"), false);
+    assert.equal(html.includes("Green top avatar"), false);
     assert.equal(html.includes("Hijab avatar"), false);
     assert.equal(html.includes("Grey blazer avatar"), false);
     assert.equal(html.includes("Custom (procedural)"), false);
