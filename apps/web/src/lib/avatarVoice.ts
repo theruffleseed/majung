@@ -219,6 +219,7 @@ export class AvatarVoiceManager {
    */
   unlock(): void {
     if (this.disposed || this.unlocked) return;
+    if (!this.voiceAllowed().allowed) return;
     this.unlocked = true;
     this.preload();
     for (const audio of this.cache.values()) {
@@ -446,8 +447,10 @@ export function getAvatarVoiceManager(): AvatarVoiceManager {
     if (typeof window !== "undefined") {
       const unlock = () => {
         singleton?.unlock();
-        window.removeEventListener("pointerdown", unlock);
-        window.removeEventListener("keydown", unlock);
+        if (singleton?.isUnlocked) {
+          window.removeEventListener("pointerdown", unlock);
+          window.removeEventListener("keydown", unlock);
+        }
       };
       window.addEventListener("pointerdown", unlock, { passive: true });
       window.addEventListener("keydown", unlock);
@@ -468,6 +471,16 @@ export function playAvatarVoice(
   }
 }
 
+/** Installs the first-gesture unlock listener without downloading any clips. */
+export function armAvatarVoice(): void {
+  try {
+    getAvatarVoiceManager();
+  } catch {
+    // Best effort only.
+  }
+}
+
+/** Explicit preload for tools/tests; normal play preloads on the first gesture. */
 export function preloadAvatarVoice(): void {
   try {
     getAvatarVoiceManager().preload();

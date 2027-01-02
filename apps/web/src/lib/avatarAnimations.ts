@@ -158,6 +158,32 @@ export interface AvatarGestureSample {
   bones: GestureBoneRotations;
 }
 
+/** Fixed bone table used by the allocation-free runtime sampler. */
+export const GESTURE_BONE_NAMES = [
+  "Bip01 L UpperArm",
+  "Bip01 R UpperArm",
+  "Bip01 L Forearm",
+  "Bip01 R Forearm",
+  "Bip01 L Hand",
+  "Bip01 R Hand",
+  "Bip01 Head",
+  "Bip01 Neck",
+  "Bip01 Spine",
+  "Bip01 Spine1",
+  "Bip01 Spine2",
+  "Bip01 L Thigh",
+  "Bip01 R Thigh",
+  "Bip01 L Calf",
+  "Bip01 R Calf",
+  "Bip01 Pelvis",
+] as const;
+
+export function createGestureSampleBuffer(): AvatarGestureSample {
+  const bones: GestureBoneRotations = {};
+  for (const name of GESTURE_BONE_NAMES) bones[name] = [0, 0, 0];
+  return { bones };
+}
+
 const ARM_L_UP = "Bip01 L UpperArm";
 const ARM_R_UP = "Bip01 R UpperArm";
 const ARM_L_FORE = "Bip01 L Forearm";
@@ -199,14 +225,21 @@ function add(bones: GestureBoneRotations, name: string, x: number, y: number, z:
  * and `timeSec` drives oscillations. Values are additive Euler deltas layered
  * over the base clip's bone animation.
  */
-export function sampleAvatarGesture(
+export function sampleAvatarGestureInto(
+  out: AvatarGestureSample,
   id: AvatarGestureId,
   progress: number,
   timeSec: number,
   seed = 0,
 ): AvatarGestureSample {
-  const bones: GestureBoneRotations = {};
-  if (id === "none") return { bones };
+  const bones = out.bones;
+  for (const name of GESTURE_BONE_NAMES) {
+    const values = bones[name]!;
+    values[0] = 0;
+    values[1] = 0;
+    values[2] = 0;
+  }
+  if (id === "none") return out;
   const env = envelope(progress);
   const energy = AVATAR_GESTURES[id]?.energy ?? 1;
   const phase = seed * 1.7;
@@ -369,12 +402,39 @@ export function sampleAvatarGesture(
     }
   }
 
-  const scaled: GestureBoneRotations = {};
-  for (const [name, value] of Object.entries(bones)) {
-    const x = value[0] * env * energy;
-    const y = value[1] * env * energy;
-    const z = value[2] * env * energy;
-    if (Math.abs(x) > 1e-5 || Math.abs(y) > 1e-5 || Math.abs(z) > 1e-5) scaled[name] = [x, y, z];
+  const scale = env * energy;
+  for (const name of GESTURE_BONE_NAMES) {
+    const value = bones[name]!;
+    const x = value[0] * scale;
+    const y = value[1] * scale;
+    const z = value[2] * scale;
+    if (Math.abs(x) > 1e-5 || Math.abs(y) > 1e-5 || Math.abs(z) > 1e-5) {
+      value[0] = x;
+      value[1] = y;
+      value[2] = z;
+    } else {
+      value[0] = 0;
+      value[1] = 0;
+      value[2] = 0;
+    }
   }
-  return { bones: scaled };
+  return out;
+}
+
+/** Legacy allocating wrapper (tests/preview consumers); runtime uses `sampleAvatarGestureInto`. */
+export function sampleAvatarGesture(
+  id: AvatarGestureId,
+  progress: number,
+  timeSec: number,
+  seed = 0,
+): AvatarGestureSample {
+  const sampled = sampleAvatarGestureInto(createGestureSampleBuffer(), id, progress, timeSec, seed);
+  const bones: GestureBoneRotations = {};
+  for (const name of GESTURE_BONE_NAMES) {
+    const value = sampled.bones[name]!;
+    if (Math.abs(value[0]) > 1e-5 || Math.abs(value[1]) > 1e-5 || Math.abs(value[2]) > 1e-5) {
+      bones[name] = [value[0], value[1], value[2]];
+    }
+  }
+  return { bones };
 }

@@ -12,7 +12,7 @@ import {
   type AvatarPerformanceCue,
   type ControllerResult,
 } from "./avatarReactions";
-import { playAvatarVoice, preloadAvatarVoice, stopAvatarVoice } from "./avatarVoice";
+import { armAvatarVoice, playAvatarVoice, stopAvatarVoice } from "./avatarVoice";
 
 export interface UseAvatarReactionsOptions {
   game: ClientGameState;
@@ -98,7 +98,7 @@ export function useAvatarReactions({
   };
 
   useEffect(() => {
-    preloadAvatarVoice();
+    armAvatarVoice();
     return () => {
       clearTimer();
       stopAvatarVoice();

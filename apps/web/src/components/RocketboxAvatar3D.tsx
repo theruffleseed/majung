@@ -16,7 +16,14 @@ import { VOLUMES_ML, type SwayModel } from "@maju-ng/avatar-physics";
 import { avatarModel } from "@maju-ng/avatar-system";
 import type { AvatarClipId } from "@maju-ng/avatar-system";
 import { clipSwayDrive, DRIVE_FPS, pointOffset, type SwayPointPositions } from "@/lib/swayDrive";
-import { AVATAR_EXPRESSIONS, sampleAvatarGesture, type AvatarGestureId } from "@/lib/avatarAnimations";
+import {
+  AVATAR_EXPRESSIONS,
+  createGestureSampleBuffer,
+  GESTURE_BONE_NAMES,
+  sampleAvatarGestureInto,
+  type AvatarGestureId,
+  type AvatarGestureSample,
+} from "@/lib/avatarAnimations";
 import { outfitStyleForCondition } from "@/lib/outfits";
 import {
   OUTFIT_BASE_TONES,
@@ -326,10 +333,19 @@ export interface RocketboxAvatar3DProps extends Avatar3DProps {
 interface GestureRig {
   bases: Map<THREE.Bone, THREE.Quaternion>;
   modified: THREE.Bone[];
+  bones: Array<THREE.Bone | null>;
+  avatar: RocketboxAvatar | null;
+  sample: AvatarGestureSample;
 }
 
 function createGestureRig(): GestureRig {
-  return { bases: new Map(), modified: [] };
+  return {
+    bases: new Map(),
+    modified: [],
+    bones: [],
+    avatar: null,
+    sample: createGestureSampleBuffer(),
+  };
 }
 
 function restoreGestureRig(rig: GestureRig): void {
@@ -351,10 +367,16 @@ function applyGestureRig(
   euler: THREE.Euler,
   delta: THREE.Quaternion,
 ): void {
-  const sample = sampleAvatarGesture(gesture, progress, timeSec, seed);
-  for (const [name, rotation] of Object.entries(sample.bones)) {
-    const bone = avatar.getBone(name);
+  if (rig.avatar !== avatar || rig.bones.length !== GESTURE_BONE_NAMES.length) {
+    rig.avatar = avatar;
+    rig.bones = GESTURE_BONE_NAMES.map((name) => avatar.getBone(name) ?? null);
+  }
+  const sample = sampleAvatarGestureInto(rig.sample, gesture, progress, timeSec, seed);
+  for (let index = 0; index < rig.bones.length; index++) {
+    const bone = rig.bones[index];
     if (!bone) continue;
+    const rotation = sample.bones[GESTURE_BONE_NAMES[index]!]!;
+    if (rotation[0] === 0 && rotation[1] === 0 && rotation[2] === 0) continue;
     let base = rig.bases.get(bone);
     if (!base) {
       base = new THREE.Quaternion();

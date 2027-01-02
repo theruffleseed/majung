@@ -5,7 +5,10 @@ import type { ReactionId, ReactionMessage } from "@maju-ng/shared-types";
 import {
   AVATAR_EXPRESSIONS,
   AVATAR_GESTURES,
+  createGestureSampleBuffer,
+  GESTURE_BONE_NAMES,
   sampleAvatarGesture,
+  sampleAvatarGestureInto,
   type AvatarExpressionId,
   type AvatarGestureId,
 } from "../src/lib/avatarAnimations.ts";
@@ -102,6 +105,23 @@ describe("phase 8 reaction manifests and personas", () => {
       }
     }
     assert.notDeepEqual(sampleAvatarGesture("taunt", 0.5, 0.4).bones, sampleAvatarGesture("facepalm", 0.5, 0.4).bones);
+
+    // Allocation-free runtime sampler matches the allocating wrapper and reuses its buffer.
+    const buffer = createGestureSampleBuffer();
+    for (const gesture of gestures) {
+      for (const progress of [0, 0.25, 0.5, 0.85, 1]) {
+        const first = sampleAvatarGestureInto(buffer, gesture, progress, 1.3, 2);
+        const wrapper = sampleAvatarGesture(gesture, progress, 1.3, 2);
+        assert.equal(first, buffer);
+        for (const name of GESTURE_BONE_NAMES) {
+          const actual = first.bones[name]!;
+          const expected = wrapper.bones[name] ?? [0, 0, 0];
+          for (let i = 0; i < 3; i++) {
+            assert.ok(Math.abs(actual[i] - expected[i]) < 1e-9, `${gesture}.${name}[${i}]`);
+          }
+        }
+      }
+    }
 
     for (const [kind, plan] of Object.entries(REACTION_PLANS)) {
       assert.ok(plan.priority > 0, kind);
@@ -407,6 +427,62 @@ describe("phase 8 reaction controller", () => {
     assert.equal(performanceForDisplay(cue, { avatarAnimations: true, reducedMotion: false }), cue);
     assert.equal(performanceForDisplay(cue, { avatarAnimations: false, reducedMotion: false }), undefined);
     assert.equal(performanceForDisplay(cue, { avatarAnimations: true, reducedMotion: true }), undefined);
+  });
+
+  it("keeps controller state bounded across a long soak of simulated events and manual reactions", () => {
+    const controller = new AvatarReactionController({ rng: makeReactionRng(7), frequency: "high" });
+    controller.reset(createReactionCursor(1, [ev(0, "GAME_STARTED")]), []);
+    let seq = 0;
+    let now = 1000;
+    const seats: Seat[] = [0, 1, 2];
+    const kinds = ["PONG", "CHOW", "KONG"] as const;
+    for (let cycle = 0; cycle < 500; cycle++) {
+      const claimer = seats[cycle % 3]!;
+      const discarder = seats[(cycle + 1) % 3]!;
+      const third = seats[(cycle + 2) % 3]!;
+      const result = kinds[cycle % kinds.length]!;
+      const declared = result === "PONG" ? "PONG_DECLARED" : result === "CHOW" ? "CHOW_DECLARED" : "KONG_DECLARED";
+      const events: GameEvent[] = [
+        ev(++seq, "CLAIM_RESOLVED", { seat: claimer, data: { result, discarder, tile: "5d" } }),
+        ev(++seq, declared, { seat: claimer, tile: "5d", data: {} }),
+        ev(++seq, "KONG_DECLARED", { seat: third, tile: "E", data: { kind: "concealed" } }),
+        ev(++seq, "WIN_DECLARED", { seat: claimer, data: { source: "SELF_DRAW" } }),
+        ev(++seq, "ROUND_COMPLETED", { seat: claimer, data: { outcome: "WIN", matchComplete: false } }),
+      ];
+      now += 350;
+      const res = controller.ingest(input({ handNumber: 1, events }), now);
+      for (const cue of res.active.values()) {
+        assert.ok(AVATAR_EXPRESSIONS[cue.expression]);
+        assert.ok(AVATAR_GESTURES[cue.gesture]);
+        assert.ok(cue.durationMs > 0);
+      }
+      // Manual reactions and ambient cues from all seats.
+      controller.ingestManualReactions(
+        [
+          reaction("huat", claimer, now + 1 + cycle),
+          reaction("oops", discarder, now + 2 + cycle),
+        ],
+        now + 10,
+      );
+      controller.enqueueAmbient(third, now + 20);
+      now += 1800;
+      controller.tick(now);
+      const stats = controller.getDiagnostics();
+      assert.ok(stats.active <= 3, "at most one active cue per seat");
+      assert.ok(stats.queued <= 8, "bounded reaction queue");
+      assert.ok(stats.seenManual <= 128, "bounded manual dedupe set");
+      assert.ok(stats.cooldowns <= 3 * 64, "bounded cooldown keys");
+      assert.equal(stats.hasCursor, true);
+    }
+    // Let all active cues and queued cues settle through scheduled ticks.
+    let settleAt = now + 5000;
+    for (let i = 0; i < 20; i++) {
+      const settled = controller.tick(settleAt);
+      if (settled.active.size === 0 && controller.getDiagnostics().queued === 0) break;
+      settleAt += 4000;
+    }
+    assert.equal(controller.getActive().size, 0);
+    assert.equal(controller.getDiagnostics().queued, 0);
   });
 
   it("maps every manual reaction id and supplies ambient cues only when enabled", () => {

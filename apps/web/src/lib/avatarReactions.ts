@@ -806,6 +806,23 @@ export class AvatarReactionController {
     return new Map(this.active);
   }
 
+  /** Bounded-state diagnostics used by tests/soak monitoring. */
+  getDiagnostics(): {
+    active: number;
+    queued: number;
+    cooldowns: number;
+    seenManual: number;
+    hasCursor: boolean;
+  } {
+    return {
+      active: this.active.size,
+      queued: this.queue.length,
+      cooldowns: this.cooldownUntil.size,
+      seenManual: this.seenManual.size,
+      hasCursor: this.cursor !== null,
+    };
+  }
+
   reset(cursor: ReactionCursor | null = null, seedManualFrom?: readonly ReactionMessage[]): void {
     this.active.clear();
     this.queue = [];

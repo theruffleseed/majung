@@ -200,18 +200,32 @@ describe("phase 8 Mandarin voice manifest and manager", () => {
     }, 5));
   });
 
-  it("unlocks cached elements once from a user gesture and disposes cleanly", () => {
+  it("unlocks cached elements once from a user gesture only when voice is enabled and disposes cleanly", () => {
     const audio = fakeAudioFactory();
-    const { voice } = manager(audio);
-    assert.equal(voice.isUnlocked, false);
-    voice.unlock();
-    assert.equal(voice.isUnlocked, true);
+    const disabled = manager(audio, { avatarVoice: false });
+    disabled.voice.unlock();
+    assert.equal(disabled.voice.isUnlocked, false);
+    assert.equal(audio.created.length, 0);
+    disabled.state.avatarVoice = true;
+    disabled.voice.unlock();
+    assert.equal(disabled.voice.isUnlocked, true);
     assert.equal(audio.created.length, ALL_VOICE_FILES.length);
     assert.ok(audio.created.every((entry) => entry.plays >= 1));
-    voice.unlock();
+    disabled.voice.unlock();
     assert.equal(audio.created.length, ALL_VOICE_FILES.length);
-    voice.stop();
-    voice.dispose();
-    assert.equal(voice.isUnlocked, true);
+    disabled.voice.stop();
+    disabled.voice.dispose();
+    assert.equal(disabled.voice.isUnlocked, true);
+  });
+
+  it("loads a missing cue file lazily and never creates duplicate elements", () => {
+    const audio = fakeAudioFactory();
+    const { voice } = manager(audio, { voiceVolume: 0.5 });
+    assert.equal(audio.created.length, 0);
+    const result = voice.play("surprise", "elegant");
+    assert.equal(result.played, true);
+    assert.equal(audio.created.length, 1);
+    assert.equal(audio.created[0]!.volume <= 0.5, true);
+    assert.equal(audio.created[0]!.playbackRate, VOICE_PERSONALITY_PROFILES.elegant.voiceRate);
   });
 });
