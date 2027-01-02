@@ -140,6 +140,9 @@ function botAction(state: GameState, seat: Seat, style: BotStyle): GameAction | 
 
 export function SoloClient() {
   const reactions = useGameStore((s) => s.reactions);
+  const physicsOn = useGameStore(
+    (s) => s.settings.adultConfirmed && s.settings.adultPhysics && !s.settings.reducedMotion,
+  );
   const [seed, setSeed] = useState(1);
   const [game, setGame] = useState<GameState>(() => createGame({ seed: "maju-ng-solo-1", dealerSeat: 0 }));
   const [speed, setSpeed] = useState<"normal" | "fast" | "instant">("normal");
@@ -199,7 +202,15 @@ export function SoloClient() {
       <TopBar />
       <main className="mx-auto flex w-full max-w-5xl min-h-0 flex-1 flex-col px-2 pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-          <div><h1 className="text-xl font-semibold">Solo test table</h1><p className="text-xs text-[#a9bbb2]">You · Bot 1 (careful) · Bot 2 (aggressive)</p></div>
+          <div>
+            <h1 className="text-xl font-semibold">Solo test table</h1>
+            <p className="text-xs text-[#a9bbb2]">You · Bot 1 (careful) · Bot 2 (aggressive)</p>
+            {physicsOn ? null : (
+              <p className="mt-1 text-[10px] text-[#c9a227]">
+                Enable Settings → Adult avatar physics to show the bots in the local bra outfit and motion layer.
+              </p>
+            )}
+          </div>
           <div className="flex items-center gap-2 text-xs">
             <label htmlFor="bot-speed" className="text-[#b9c9c1]">Bot speed</label>
             <select id="bot-speed" value={speed} onChange={(e) => setSpeed(e.target.value as typeof speed)} className="rounded-lg border border-[#46645a] bg-[#1b3932] px-2 py-1.5 text-[#f4efe4]"><option value="normal">Normal</option><option value="fast">Fast</option><option value="instant">Instant</option></select>
@@ -234,7 +245,7 @@ export function SoloClient() {
           <div className="px-3 pb-1 text-xs text-[#b9c9c1]">Hand {game.handNumber} · {game.phase.replaceAll("_", " ")} · Wall {view.wallRemaining} · Turn: {["You", "Bot 1", "Bot 2"][game.turnSeat]}</div>
           <div className="relative min-h-[280px] flex-1">
             <div className="absolute inset-0">
-              <Table3D game={view} lobby={null} viewer={HUMAN} reactions={reactions} />
+              <Table3D game={view} lobby={null} viewer={HUMAN} reactions={reactions} soloBots />
             </div>
           </div>
           {game.phase === "ROUND_COMPLETED" ? (

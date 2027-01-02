@@ -21,6 +21,8 @@ export interface Table3DProps {
   lobby: LobbyView | null;
   viewer: Seat;
   reactions: ReactionMessage[];
+  /** Local solo test mode: show both bots as local bra-outfit/physics avatars. */
+  soloBots?: boolean;
 }
 
 type Vec2 = [number, number];
@@ -84,9 +86,9 @@ function CameraSetup() {
   useEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
     const portrait = size.width < size.height;
-    camera.position.set(0, portrait ? 8.6 : 7.3, portrait ? 11.2 : 9.8);
-    camera.fov = portrait ? 56 : 43;
-    camera.lookAt(0, 0.48, 0);
+    camera.position.set(0, 4.7, 6.1);
+    camera.fov = portrait ? 55 : 48;
+    camera.lookAt(0, 0.7, -0.2);
     camera.updateProjectionMatrix();
   }, [camera, size.width, size.height]);
   return null;
@@ -222,11 +224,13 @@ function Scene({
   lobby,
   viewer,
   reactions,
+  soloBots,
 }: {
   game: ClientGameState;
   lobby: LobbyView | null;
   viewer: Seat;
   reactions: ReactionMessage[];
+  soloBots: boolean;
 }) {
   const settings = useGameStore((state) => state.settings);
   const profile = useGameStore((state) => state.profile);
@@ -303,7 +307,9 @@ function Scene({
         const rel = relativeSeat(viewer, seat);
         const frame = seatFrame(rel);
         const member = lobby?.seats?.[seat] ?? null;
-        const avatar: AvatarConfig = member?.avatar ?? { ...profile.avatar };
+        const avatar: AvatarConfig =
+          member?.avatar ??
+          (soloBots ? { ...profile.avatar, model: "Female_Adult_08" } : { ...profile.avatar });
         const [x, z] = localToWorld(frame, 3.72, 0);
         // Every avatar faces inward toward the table, including the viewer.
         const connected = member?.connected ?? true;
@@ -325,7 +331,7 @@ function Scene({
               <Avatar3D
                 avatar={avatar}
                 clip={clip}
-                physics={undefined}
+                physics={soloBots ? { ...physics, condition: "bra" } : undefined}
                 reducedMotion={reducedMotion}
                 seed={seat * 1.7}
                 detail={settings.quality}
@@ -349,7 +355,7 @@ function reactionBySeatHas(map: Map<Seat, number>, seat: Seat): boolean {
   return map.has(seat);
 }
 
-export default function Table3D({ game, lobby, viewer, reactions }: Table3DProps) {
+export default function Table3D({ game, lobby, viewer, reactions, soloBots = false }: Table3DProps) {
   const settings = useGameStore((state) => state.settings);
   const dpr: number | [number, number] = settings.quality === "low" ? 1 : [1, 2];
 
@@ -363,10 +369,10 @@ export default function Table3D({ game, lobby, viewer, reactions }: Table3DProps
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.05,
         }}
-        camera={{ position: [0, 7.3, 9.8], fov: 43, near: 0.1, far: 60 }}
+        camera={{ position: [0, 4.7, 6.1], fov: 48, near: 0.1, far: 60 }}
         style={{ touchAction: "none" }}
       >
-        <Scene game={game} lobby={lobby} viewer={viewer} reactions={reactions} />
+        <Scene game={game} lobby={lobby} viewer={viewer} reactions={reactions} soloBots={soloBots} />
       </Canvas>
     </div>
   );
